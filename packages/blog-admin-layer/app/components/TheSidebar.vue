@@ -13,6 +13,13 @@ interface INavItem {
   routeName: { name: string }
   badge?: number
 }
+interface INavGroup {
+  id: string
+  /** Group heading; the first group has none */
+  text?: string
+  icon: string
+  items: INavItem[]
+}
 
 /** Composables */
 const route = useRoute()
@@ -32,72 +39,95 @@ const { onToastMessage } = useToast(toast)
 const isAdmin = computed(() => adminRole.value === 'admin')
 const userName = computed(() => user.value?.displayName || 'User')
 const userEmail = computed(() => user.value?.email || null)
-const contentNavItems = computed<INavItem[]>(() => [
+const navGroups = computed<INavGroup[]>(() => [
   {
-    id: 'posts-link',
-    tooltipText: 'Posts',
-    name: 'Posts',
+    id: 'workflow',
+    icon: '&#xe66b;',
+    items: [
+      {
+        id: 'dashboard-link',
+        tooltipText: 'Dashboard',
+        name: 'Dashboard',
+        icon: '&#xe66b;',
+        routeName: { name: 'index' }
+      },
+      ...(isAdmin.value
+        ? [{
+            id: 'reviews-link',
+            tooltipText: reviewCount.value ? `Reviews, ${reviewCount.value} waiting` : 'Reviews',
+            name: 'Reviews',
+            icon: '&#xe8b5;',
+            routeName: { name: 'reviews' },
+            badge: reviewCount.value
+          }]
+        : [])
+    ]
+  },
+  {
+    id: 'content',
+    text: 'Content',
     icon: '&#xef42;',
-    routeName: { name: 'posts' }
-  },
-  {
-    id: 'authors-link',
-    tooltipText: 'Authors',
-    name: 'Authors',
-    icon: '&#xe7ef;',
-    routeName: { name: 'authors' }
-  },
-  {
-    id: 'tags-link',
-    tooltipText: 'Tags',
-    name: 'Tags',
-    icon: '&#xe892;',
-    routeName: { name: 'tags' }
+    items: [
+      {
+        id: 'posts-link',
+        tooltipText: 'Posts',
+        name: 'Posts',
+        icon: '&#xef42;',
+        routeName: { name: 'posts' }
+      },
+      {
+        id: 'post-ideas-link',
+        tooltipText: 'Post ideas with AI',
+        name: 'Post ideas',
+        icon: '&#xe65f;',
+        routeName: { name: 'ai-recommendations' }
+      },
+      {
+        id: 'media-link',
+        tooltipText: 'Media',
+        name: 'Media',
+        icon: '&#xe3f4;',
+        routeName: { name: 'media' }
+      },
+      {
+        id: 'tags-link',
+        tooltipText: 'Tags',
+        name: 'Tags',
+        icon: '&#xe892;',
+        routeName: { name: 'tags' }
+      },
+      {
+        id: 'authors-link',
+        tooltipText: 'Authors',
+        name: 'Authors',
+        icon: '&#xe7ef;',
+        routeName: { name: 'authors' }
+      }
+    ]
   },
   ...(isAdmin.value
     ? [{
-        id: 'reviews-link',
-        tooltipText: reviewCount.value ? `Reviews, ${reviewCount.value} waiting` : 'Reviews',
-        name: 'Reviews',
-        icon: '&#xe8b5;',
-        routeName: { name: 'reviews' },
-        badge: reviewCount.value
+        id: 'settings',
+        text: 'Settings',
+        icon: '&#xe8b8;',
+        items: [
+          {
+            id: 'blog-settings-link',
+            tooltipText: 'Blog name, branding and colors',
+            name: 'Blog',
+            icon: '&#xe8b8;',
+            routeName: { name: 'settings' }
+          },
+          {
+            id: 'admins-link',
+            tooltipText: 'Admins',
+            name: 'Admins',
+            icon: '&#xef3d;',
+            routeName: { name: 'admin-users' }
+          }
+        ]
       }]
-    : []),
-  {
-    id: 'media-link',
-    tooltipText: 'Media',
-    name: 'Media',
-    icon: '&#xe3f4;',
-    routeName: { name: 'media' }
-  }
-])
-const settingsNavItems = computed<INavItem[]>(() => [
-  {
-    id: 'branding-link',
-    tooltipText: 'Branding',
-    name: 'Branding',
-    icon: '&#xe98e;',
-    routeName: { name: 'settings' }
-  }
-])
-const adminNavItems = computed<INavItem[]>(() => [
-  ...(isAdmin.value
-    ? [{
-        id: 'admin-users-link',
-        tooltipText: 'Administrators',
-        name: 'Admins',
-        icon: '&#xef3d;',
-        routeName: { name: 'admin-users' }
-      }]
-    : []),
-  {
-    id: 'account-link',
-    tooltipText: 'Account',
-    name: 'Account',
-    icon: '&#xe853;',
-    routeName: { name: 'account' }
-  }
+    : [])
 ])
 
 /** Watch */
@@ -138,31 +168,17 @@ function handleSignOut(): void {
 
     <!-- Body  -->
     <template #body>
-      <!-- General -->
       <UiSidebarGroup
-        class="mt-2"
-        icon="&#xe66b;"
+        v-for="(group, index) in navGroups"
+        :key="group.id"
+        :text="group.text"
+        :icon="group.icon"
+        :class="{ 'mt-2': index === 0 }"
       >
         <UiSidebarLink
-          id="dashboard-link"
-          :as="NuxtLink"
-          :to="{ name: 'index' }"
-          text="Dashboard"
-          icon="&#xe66b;"
-          tooltip-text="Dashboard"
-          tooltip-placement="right-start"
-        />
-      </UiSidebarGroup>
-
-      <!-- Content -->
-      <UiSidebarGroup
-        text="Content"
-        icon="&#xef42;"
-      >
-        <UiSidebarLink
-          v-for="link in contentNavItems"
-          :id="`link-${link.name.toLowerCase().replace(/\s+/g, '-')}`"
-          :key="link.routeName.name + link.name"
+          v-for="link in group.items"
+          :id="link.id"
+          :key="link.id"
           :as="NuxtLink"
           :to="link.routeName"
           :text="link.name"
@@ -183,59 +199,6 @@ function handleSignOut(): void {
             />
           </template>
         </UiSidebarLink>
-      </UiSidebarGroup>
-
-      <!-- AI -->
-      <UiSidebarGroup
-        text="AI"
-        icon="&#xe65f;"
-      >
-        <UiSidebarLink
-          id="link-ai-recommendations"
-          :as="NuxtLink"
-          :to="{ name: 'ai-recommendations' }"
-          text="Recommendations"
-          icon="&#xe65f;"
-          tooltip-text="AI Recommendations"
-          tooltip-placement="right-start"
-        />
-      </UiSidebarGroup>
-
-      <!-- Settings -->
-      <UiSidebarGroup
-        v-if="isAdmin"
-        text="Settings"
-        icon="&#xe8b8;"
-      >
-        <UiSidebarLink
-          v-for="link in settingsNavItems"
-          :id="`link-${link.name.toLowerCase().replace(/\s+/g, '-')}`"
-          :key="link.routeName.name + link.name"
-          :as="NuxtLink"
-          :to="link.routeName"
-          :text="link.name"
-          :icon="link.icon"
-          :tooltip-text="link.tooltipText"
-          tooltip-placement="right-start"
-        />
-      </UiSidebarGroup>
-
-      <!-- Admin -->
-      <UiSidebarGroup
-        text="Admin"
-        icon="&#xef3d;"
-      >
-        <UiSidebarLink
-          v-for="link in adminNavItems"
-          :id="`link-${link.name.toLowerCase().replace(/\s+/g, '-')}`"
-          :key="link.routeName.name + link.name"
-          :as="NuxtLink"
-          :to="link.routeName"
-          :text="link.name"
-          :icon="link.icon"
-          :tooltip-text="link.tooltipText"
-          tooltip-placement="right-start"
-        />
       </UiSidebarGroup>
     </template>
 
