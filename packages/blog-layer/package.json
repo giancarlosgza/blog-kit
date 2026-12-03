@@ -30,24 +30,27 @@
     "vue-router": "^5.0.0"
   },
   "dependencies": {
-    "@colorffy/css": "3.0.0",
-    "@colorffy/ui": "3.0.0",
+    "@colorffy/css": "3.2.0",
+    "@colorffy/ui": "3.1.0",
     "@giancarlosgza/blog-core": "workspace:^",
-    "@material-symbols/font-700": "0.48.0",
-    "@nuxt/image": "2.1.0",
-    "@nuxtjs/color-mode": "4.0.1",
-    "@nuxtjs/sitemap": "9.1.0",
-    "@shikijs/langs": "4.5.0",
-    "@shikijs/themes": "4.5.0",
-    "@takumi-rs/core": "2.16.3",
-    "@vueuse/components": "15.0.0",
-    "@vueuse/core": "15.0.0",
-    "@vueuse/nuxt": "15.0.0",
-    "firebase-admin": "14.5.0",
+    "@material-symbols/font-700": "0.49.0",
+    "@nuxt/image": "2.2.1",
+    "@nuxtjs/color-mode": "4.1.0",
+    "@nuxtjs/sitemap": "9.3.0",
+    "@shikijs/langs": "4.6.0",
+    "@shikijs/themes": "4.6.0",
+    "@takumi-rs/core": "2.22.1",
+    "@vueuse/components": "15.1.0",
+    "@vueuse/core": "15.1.0",
+    "@vueuse/nuxt": "15.1.0",
+    "firebase-admin": "14.5.1",
     "floating-vue": "5.4.0",
-    "nuxt-og-image": "7.0.7",
-    "sass": "1.105.2",
-    "shiki": "4.5.0",
-    "subset-font": "2.9.0"
+    "nuxt-og-image": "7.3.1",
+    "sass": "1.108.2",
+    "shiki": "4.6.0",
+    "subset-font": "2.10.0"
+  },
+  "devDependencies": {
+    "unstorage": "1.17.6"
   }
 }
