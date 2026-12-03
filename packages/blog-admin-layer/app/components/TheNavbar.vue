@@ -9,6 +9,8 @@ const user = useCurrentUser()
 const auth = useFirebaseAuth()!
 const route = useRoute()
 const router = useRouter()
+const { organization } = useAppConfig().admin
+const appVersion = useAppVersion()
 
 /** Data */
 const isMenuActive = ref<boolean>(false)
@@ -255,6 +257,10 @@ function handleSignOut(): void {
             @click="handleSignOut"
           />
         </UiPopoverMenuGroup>
+      </template>
+      <template #footer>
+        <span class="caption fw-600 text-truncate">{{ organization }}</span>
+        <span class="caption text-muted tabular-numbers">v{{ appVersion }}</span>
       </template>
     </UiPopoverMenu>
 

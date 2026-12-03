@@ -163,34 +163,37 @@ function submitEmail() {
       <p class="subtitle-2 text-muted mb-0">
         {{ login.staffNotice }}
       </p>
-    </section>
 
-    <footer class="auth-page-footer">
-      <span>© {{ currentYear }} {{ organization }}</span>
-      <a
-        v-if="blogUrl"
-        :href="blogUrl"
-        target="_blank"
-        rel="noopener"
-      >
-        Go to the blog
-      </a>
-      <a
-        v-if="legal.termsUrl"
-        :href="legal.termsUrl"
-        target="_blank"
-        rel="noopener"
-      >
-        Terms
-      </a>
-      <a
-        v-if="legal.privacyUrl"
-        :href="legal.privacyUrl"
-        target="_blank"
-        rel="noopener"
-      >
-        Privacy
-      </a>
-    </footer>
+      <div class="auth-card-footer">
+        <span class="caption">© {{ currentYear }} {{ organization }}</span>
+        <a
+          v-if="blogUrl"
+          :href="blogUrl"
+          class="caption"
+          target="_blank"
+          rel="noopener"
+        >
+          Go to the blog
+        </a>
+        <a
+          v-if="legal.termsUrl"
+          :href="legal.termsUrl"
+          class="caption"
+          target="_blank"
+          rel="noopener"
+        >
+          Terms
+        </a>
+        <a
+          v-if="legal.privacyUrl"
+          :href="legal.privacyUrl"
+          class="caption"
+          target="_blank"
+          rel="noopener"
+        >
+          Privacy
+        </a>
+      </div>
+    </section>
   </div>
 </template>

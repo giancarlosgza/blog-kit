@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import type { UiAlertToast } from '@colorffy/ui'
 import type { AdminRole } from '#admin/shared/models/admin'
+import { useToast } from '@colorffy/ui'
 import { NuxtLink } from '#components'
 
 /** Interfaces */
@@ -14,14 +16,22 @@ interface INavItem {
 
 /** Composables */
 const route = useRoute()
+const router = useRouter()
+const user = useCurrentUser()
+const auth = useFirebaseAuth()!
 const { organization } = useAppConfig().admin
 const sidebarCollapse = useState<boolean>('sidebarCollapse', () => false)
 const adminRole = useState<AdminRole | null>('adminRole', () => null)
-const appVersion = useAppVersion()
 const { count: reviewCount, refresh: refreshReviewCount } = useReviewQueueCount()
+
+/** Data */
+const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
+const { onToastMessage } = useToast(toast)
 
 /** Computed */
 const isAdmin = computed(() => adminRole.value === 'admin')
+const userName = computed(() => user.value?.displayName || 'User')
+const userEmail = computed(() => user.value?.email || null)
 const contentNavItems = computed<INavItem[]>(() => [
   {
     id: 'posts-link',
@@ -95,6 +105,15 @@ watch([isAdmin, () => route.path], ([admin]) => {
   if (admin && import.meta.client)
     refreshReviewCount()
 }, { immediate: true })
+
+/** Methods */
+function handleSignOut(): void {
+  auth.signOut()
+    .then(() => router.push({ name: 'auth-login' }))
+    .catch((err) => {
+      onToastMessage('danger', `Sign out failed: ${err.message || 'An error occurred while signing out. Please try again.'}`)
+    })
+}
 </script>
 
 <template>
@@ -121,7 +140,7 @@ watch([isAdmin, () => route.path], ([admin]) => {
     <template #body>
       <!-- General -->
       <UiSidebarGroup
-        text="General"
+        class="mt-2"
         icon="&#xe66b;"
       >
         <UiSidebarLink
@@ -222,15 +241,27 @@ watch([isAdmin, () => route.path], ([admin]) => {
 
     <!-- Footer -->
     <template #footer>
-      <div>
-        <UiBadge
-          :text="`v${appVersion}`"
-          title="Client version"
-          variant="outline"
-          icon-code="&#xf720;"
-          icon-class="text-accent-fixed"
+      <UiSidebarDropdown
+        v-if="user"
+        :title="userName"
+        :subtitle="userEmail"
+      >
+        <UiButtonMenuItem
+          item-text="Account"
+          icon="&#xe853;"
+          @click="router.push({ name: 'account' })"
         />
-      </div>
+        <UiButtonMenuDivider />
+        <UiButtonMenuItem
+          item-text="Sign out"
+          icon="&#xe879;"
+          is-destructive
+          @click="handleSignOut"
+        />
+      </UiSidebarDropdown>
     </template>
+
+    <!-- Toast -->
+    <UiAlertToast ref="toast" />
   </UiSidebar>
 </template>
