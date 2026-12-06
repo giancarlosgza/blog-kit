@@ -81,8 +81,13 @@ through stdin and are never printed: the output shows key names, project ids and
   `deploy.sh <image:tag> <container> <port>` from any CI.
 - **nginx:** creates `/etc/nginx/sites-available/<container>` (proxy to `127.0.0.1:<port>`, aliases
   redirected to the main domain), enables it and reloads nginx; a failing `nginx -t` removes it again.
+  Every path goes to the app, so machine endpoints such as the admin's MCP server (`/api/mcp`,
+  `/oauth/*`, `/.well-known/*`) need no extra nginx config.
 - **TLS:** once every name resolves to the server, runs `certbot --nginx --redirect`. Until then it reports
   the DNS records to change; rerun it after the change.
+- **Firewall and WAF:** an admin with the MCP server enabled is called by Claude from Anthropic's
+  egress ranges `160.79.104.0/21` and `153.61.208.0/20`. If a firewall, CDN or WAF sits in front of the
+  server, let those ranges reach `/api/mcp`, `/oauth/*` and `/.well-known/*` without a challenge page.
 - **GitHub variables:** `IMAGE_REPOSITORY`, `DEPLOY_CONTAINER` and `DEPLOY_PORT`, which the CI's deploy job reads.
 
 The server needs Docker, nginx, certbot and curl, and an SSH user that is root or has passwordless sudo.
