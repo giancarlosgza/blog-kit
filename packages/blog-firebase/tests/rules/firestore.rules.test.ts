@@ -44,6 +44,9 @@ async function seedData() {
     await setDoc(doc(db, 'tags', 'CSS'), { name: 'CSS', count: 1 })
     await setDoc(doc(db, 'series', 'color-basics'), { name: 'Color basics', slug: 'color-basics' })
     await setDoc(doc(db, 'settings', 'general'), { blogName: 'My Blog' })
+    await setDoc(doc(db, 'oauthGrants', 'grant-1'), { uid: ADMIN_UID, clientHost: 'claude.ai', scopes: ['posts:read'] })
+    await setDoc(doc(db, 'oauthTokens', 'hash-1'), { type: 'access', grantId: 'grant-1', uid: ADMIN_UID })
+    await setDoc(doc(db, 'oauthCodes', 'hash-2'), { uid: ADMIN_UID, clientId: 'https://claude.ai/client' })
     await setDoc(doc(db, 'ai_recommendations', 'chat-1'), { kind: 'recommendations', prompt: 'October content plan', model: 'gemini-3.8-flash', pinned: [], createdAt: 1 })
   })
 }
@@ -217,6 +220,26 @@ describe('ai recommendations', () => {
     await assertFails(setDoc(doc(asGuest(), 'ai_recommendations', 'chat-3'), payload))
     await assertFails(updateDoc(doc(asViewer(), 'ai_recommendations', 'chat-1'), { pinned: [] }))
     await assertFails(deleteDoc(doc(asGuest(), 'ai_recommendations', 'chat-1')))
+  })
+})
+
+// Connections, hashed tokens and one-time codes of the admin's MCP server: Admin SDK only
+describe('oauth collections', () => {
+  const collections = [['oauthGrants', 'grant-1'], ['oauthTokens', 'hash-1'], ['oauthCodes', 'hash-2']] as const
+
+  it.each(collections)('%s cannot be read by anyone, not even an admin or the owner', async (name, id) => {
+    for (const db of [asAdmin(), asEditor(), asViewer(), asGuest()]) {
+      await assertFails(getDoc(doc(db, name, id)))
+      await assertFails(getDocs(collection(db, name)))
+    }
+  })
+
+  it.each(collections)('%s cannot be written by anyone', async (name, id) => {
+    for (const db of [asAdmin(), asEditor(), asViewer(), asGuest()]) {
+      await assertFails(setDoc(doc(db, name, 'forged'), { uid: ADMIN_UID, scopes: ['posts:write'] }))
+      await assertFails(updateDoc(doc(db, name, id), { revokedAt: null }))
+      await assertFails(deleteDoc(doc(db, name, id)))
+    }
   })
 })
 

@@ -105,6 +105,20 @@ service cloud.firestore {
       allow read, write: if isStaff();
     }
 
+    // OAuth state of the admin's MCP server (connections, hashed tokens, one-time codes).
+    // Server only: the Admin SDK bypasses rules, and no client may ever read or write these.
+    match /oauthGrants/{id} {
+      allow read, write: if false;
+    }
+
+    match /oauthTokens/{hash} {
+      allow read, write: if false;
+    }
+
+    match /oauthCodes/{hash} {
+      allow read, write: if false;
+    }
+
     // Admin records: users read their own role doc (auth middleware); only admins list or write.
     match /admins/{uid} {
       allow get: if isStaff() || (isAuthenticated() && request.auth.uid == uid);
