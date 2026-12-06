@@ -34,6 +34,7 @@
     "@giancarlosgza/blog-core": "workspace:^",
     "@google/genai": "2.30.0",
     "@material-symbols/font-700": "0.49.0",
+    "@modelcontextprotocol/server": "2.4.0",
     "@nuxt/fonts": "1.2.2",
     "@nuxtjs/color-mode": "4.1.0",
     "@nuxtjs/robots": "7.1.0",
@@ -55,6 +56,7 @@
     "nuxt-vuefire": "1.1.2",
     "sass": "1.108.2",
     "subset-font": "2.10.0",
-    "vuefire": "3.2.3"
+    "vuefire": "3.2.3",
+    "zod": "4.6.7"
   }
 }

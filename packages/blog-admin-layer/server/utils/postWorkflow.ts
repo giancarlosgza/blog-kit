@@ -3,7 +3,7 @@ import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/f
 import type { H3Event } from 'h3'
 import { getApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
-import { resolvePostStatus } from '#admin/shared/utils/post-status'
+import { canSubmitForReview, resolvePostStatus } from '#admin/shared/utils/post-status'
 
 export interface IWorkflowCaller {
   uid: string
@@ -34,13 +34,16 @@ export async function readWorkflowBody<T extends Record<string, unknown>>(event:
   return { ...(body ?? {}), slug }
 }
 
-/** Display name for history entries; falls back to the email local part, then the uid. */
-export async function resolveActor(db: Firestore, uid: string): Promise<IPostActor> {
-  const snap = await db.collection('admins').doc(uid).get()
-  const data = snap.data() ?? {}
+/** Display name for history entries from an `admins/{uid}` doc; falls back to the email local part, then the uid. */
+export function actorFromAdmin(uid: string, data: Record<string, unknown> = {}): IPostActor {
   const email = typeof data.email === 'string' ? data.email : ''
   const name = [data.displayName, data.name].find(value => typeof value === 'string' && value.trim()) as string | undefined
   return { uid, name: name?.trim() || email.split('@')[0] || uid }
+}
+
+export async function resolveActor(db: Firestore, uid: string): Promise<IPostActor> {
+  const snap = await db.collection('admins').doc(uid).get()
+  return actorFromAdmin(uid, snap.data())
 }
 
 export async function requireWorkflowCaller(event: H3Event, adminOnly = false): Promise<IWorkflowCaller> {
@@ -99,4 +102,35 @@ export function readNote(value: unknown, max: number, required = false): string 
   if (note.length > max)
     throw createError({ statusCode: 400, statusMessage: `Note must be ${max} characters or fewer` })
   return note || undefined
+}
+
+/**
+ * Submit (or resubmit after changes) for review: draft | changes | published → review. Shared by
+ * the admin route and the MCP tool; `guard` runs on the post inside the transaction and throws to
+ * refuse (the MCP tool uses it to keep agents away from live posts and other people's drafts).
+ */
+export async function submitPostForReview(db: Firestore, slug: string, actor: IPostActor, note?: string, guard?: (post: IPost) => void): Promise<IWorkflowResponse> {
+  const ref = postRef(db, slug)
+
+  return db.runTransaction(async (tx) => {
+    const post = await readPostInTransaction(tx, ref)
+    guard?.(post)
+    const from = resolvePostStatus(post)
+    if (!canSubmitForReview(from))
+      throw createError({ statusCode: 409, statusMessage: `Cannot submit a post that is ${from}` })
+
+    const isResubmit = from === 'changes'
+    const now = Timestamp.now()
+    const review: IPostReview = {
+      round: isResubmit ? (post.review?.round ?? 1) + 1 : 1,
+      submittedAt: now,
+      submittedBy: actor,
+      ...(note ? { note } : {})
+    }
+
+    tx.update(ref, { status: 'review', review, updatedAt: now })
+    addPostEvent(tx, ref, { type: isResubmit ? 'resubmitted' : 'submitted', from, to: 'review', note, actor }, now)
+
+    return workflowResponse(slug, { ...post, status: 'review', review })
+  })
 }

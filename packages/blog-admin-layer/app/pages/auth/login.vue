@@ -40,6 +40,8 @@ const passwordId = useId()
 const currentYear = new Date().getFullYear()
 
 /** Computed */
+// The path only: an OAuth authorize redirect carries a long query that says nothing to the user
+const redirectLabel = computed<string>(() => redirectTo.value?.split('?')[0] ?? '')
 const canSignInEmail = computed<boolean>(() => !!email.value.trim() && !!password.value && !isBusy.value)
 
 /** Methods */
@@ -87,7 +89,7 @@ function submitEmail() {
         variant="warning"
         custom-class="mb-0"
         size="sm"
-        :message="`Sign in to open '${redirectTo}'.`"
+        :message="`Sign in to open '${redirectLabel}'.`"
       />
 
       <!-- Signed-in user -->

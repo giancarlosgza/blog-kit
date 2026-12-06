@@ -9,12 +9,13 @@ export interface IWidgetRegistry {
 }
 
 /**
- * The site's widget registry. Without a `$blogWidgetRegistry` plugin the editor hides
- * "Insert widget" and existing placeholders show as unknown widgets.
+ * The site's widget registry: `admin.widgets` in the app config (which the server can read too)
+ * with a `$blogWidgetRegistry` plugin on top, the only place for a `preview` function. With
+ * neither, the editor hides "Insert widget" and existing placeholders show as unknown widgets.
  */
 export function useWidgetRegistry() {
   const registry = useNuxtApp().$blogWidgetRegistry as IWidgetRegistry | undefined
-  const descriptors = registry?.descriptors ?? {}
+  const descriptors: Record<string, WidgetDescriptor> = { ...useAppConfig().admin.widgets, ...registry?.descriptors }
   const keys = Object.keys(descriptors)
 
   function getDescriptor(key: string): WidgetDescriptor | undefined {
