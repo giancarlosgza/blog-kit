@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { IDialogDisplay } from '@colorffy/ui'
 import type { IOAuthGrantsResponse, IOAuthGrantSummary } from '#admin/shared/models/oauth'
-import { OAUTH_SCOPE_LABELS } from '#admin/shared/models/oauth'
 
 /** Interfaces */
 interface IConnectionsListProps {
@@ -17,7 +16,7 @@ const { scope = 'own' } = defineProps<IConnectionsListProps>()
 
 /** Composables */
 const apiFetch = useApiFetch()
-const { formatDate, formatTitleDate } = useAdminDateFormat()
+const { toDate } = useAdminDateFormat()
 const { copy, copied } = useClipboard()
 
 /** Data */
@@ -26,14 +25,17 @@ const state = ref<'loading' | 'ready' | 'off' | 'error'>('loading')
 const connectorUrl = ref<string>('')
 const grants = ref<IOAuthGrantSummary[]>([])
 const selected = ref<IOAuthGrantSummary | null>(null)
-const isRevoking = ref<boolean>(false)
+const isDisconnecting = ref<boolean>(false)
 const error = ref<string>('')
 
-const confirmRevokeDialog = ref<IDialogDisplay>()
-const confirmRevokeAllDialog = ref<IDialogDisplay>()
+const confirmDisconnectDialog = ref<IDialogDisplay>()
+const confirmDisconnectAllDialog = ref<IDialogDisplay>()
 
 /** Computed */
 const isAll = computed<boolean>(() => scope === 'all')
+const description = computed<string>(() => isAll.value
+  ? 'AI apps that staff connected to this admin through its MCP server. They can read posts and create drafts; they can never publish.'
+  : 'AI apps you connected to this admin. They can read posts and create drafts as you; they can never publish.')
 const selectedName = computed<string>(() => selected.value?.clientHost ?? 'this app')
 
 /** Lifecycle */
@@ -51,36 +53,55 @@ async function load() {
   }
 }
 
-function askRevoke(grant: IOAuthGrantSummary) {
-  selected.value = grant
-  confirmRevokeDialog.value?.showDialog()
+/** "Oct 23, 2026" */
+function formatDay(date: number | null): string {
+  return toDate(date)?.toLocaleDateString('en-US', { dateStyle: 'medium' }) ?? ''
 }
 
-async function revoke(run: () => Promise<unknown>, dialog: IDialogDisplay | undefined) {
-  if (isRevoking.value)
+/** "Claude Code · claude.ai": the name the app gives itself, then the host that vouches for it. */
+function grantTitle(grant: IOAuthGrantSummary): string {
+  return [grant.clientName, grant.clientHost].filter(Boolean).join(' · ')
+}
+
+/** "Connected Oct 23, 2026 · Last used Oct 27, 2026", plus who connected it in the admin view. */
+function grantMeta(grant: IOAuthGrantSummary): string {
+  return [
+    `Connected ${formatDay(grant.createdAt)}`,
+    grant.lastUsedAt ? `Last used ${formatDay(grant.lastUsedAt)}` : 'Never used',
+    isAll.value && grant.userName ? `By ${grant.userName}` : ''
+  ].filter(Boolean).join(' · ')
+}
+
+function askDisconnect(grant: IOAuthGrantSummary) {
+  selected.value = grant
+  confirmDisconnectDialog.value?.showDialog()
+}
+
+async function disconnect(run: () => Promise<unknown>, dialog: IDialogDisplay | undefined) {
+  if (isDisconnecting.value)
     return
 
-  isRevoking.value = true
+  isDisconnecting.value = true
   error.value = ''
   try {
     await run()
     await load()
   } catch (err: any) {
-    error.value = err?.data?.statusMessage || err?.statusMessage || 'Could not revoke the connection.'
+    error.value = err?.data?.statusMessage || err?.statusMessage || 'Could not disconnect the app.'
   } finally {
-    isRevoking.value = false
+    isDisconnecting.value = false
     dialog?.closeDialog()
   }
 }
 
-function revokeSelected() {
+function disconnectSelected() {
   const id = selected.value?.id
   if (id)
-    return revoke(() => apiFetch(`/api/oauth/grants/${encodeURIComponent(id)}`, { method: 'DELETE' }), confirmRevokeDialog.value)
+    return disconnect(() => apiFetch(`/api/oauth/grants/${encodeURIComponent(id)}`, { method: 'DELETE' }), confirmDisconnectDialog.value)
 }
 
-function revokeAll() {
-  return revoke(() => apiFetch('/api/oauth/grants', { method: 'DELETE' }), confirmRevokeAllDialog.value)
+function disconnectAll() {
+  return disconnect(() => apiFetch('/api/oauth/grants', { method: 'DELETE' }), confirmDisconnectAllDialog.value)
 }
 </script>
 
@@ -88,149 +109,134 @@ function revokeAll() {
   <section
     v-if="state === 'ready' || state === 'error'"
     v-bind="$attrs"
-    aria-label="Connected apps"
+    aria-label="Connected Apps"
   >
-    <UiSubheadingContent
-      as="h2"
-      title="Connected apps"
-    />
-
-    <div class="d-grid gap-3">
-      <p class="subtitle-2 text-muted mb-0">
-        {{ isAll
-          ? 'AI apps that staff connected to this admin through its MCP server. They can read posts and create drafts; they can never publish.'
-          : 'AI apps you connected to this admin. They can read posts and create drafts as you; they can never publish.' }}
-      </p>
-
-      <UiAlert
-        v-if="state === 'error'"
-        type="tonal"
-        variant="danger"
-        size="sm"
-        custom-class="mb-0"
-        message="Could not load the connected apps."
-      />
-      <UiAlert
-        v-if="error"
-        type="tonal"
-        variant="danger"
-        size="sm"
-        custom-class="mb-0"
-        :message="error"
-      />
-
-      <!-- Connector URL -->
-      <UiCard
-        v-if="isAll && connectorUrl"
-        variant="pane"
-      >
-        <template #body>
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-            <div>
-              <p class="subtitle-2 text-muted mb-1">
-                Connector URL
-              </p>
-              <p class="subtitle-1 fw-500 text-break mb-1">
-                {{ connectorUrl }}
-              </p>
-              <p class="caption text-muted mb-0">
-                In Claude, open Customize, Connectors, Add, Add custom connector and paste this URL.
-              </p>
-            </div>
-            <UiButton
-              variant="outline"
-              size="sm"
-              :text="copied ? 'Copied' : 'Copy URL'"
-              rounded
-              @click="copy(connectorUrl)"
-            />
-          </div>
-        </template>
-      </UiCard>
-
-      <!-- Connections -->
-      <UiCard
-        v-for="grant in grants"
-        :key="grant.id"
-        variant="pane"
-      >
-        <template #body>
-          <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
-            <div class="d-grid gap-2">
-              <div>
-                <p class="subtitle-1 fw-500 text-break mb-0">
-                  {{ grant.clientHost }}
-                </p>
-                <p
-                  v-if="grant.clientName || (isAll && grant.userName)"
-                  class="subtitle-2 text-muted mb-0"
-                >
-                  {{ [grant.clientName, isAll && grant.userName ? `connected by ${grant.userName}` : ''].filter(Boolean).join(', ') }}
-                </p>
-              </div>
-              <ul class="caption text-muted ps-3 mb-0">
-                <li
-                  v-for="item in grant.scopes"
-                  :key="item"
-                >
-                  {{ OAUTH_SCOPE_LABELS[item] }}
-                </li>
-              </ul>
-              <p class="caption text-muted mb-0">
-                <span :title="formatTitleDate(grant.createdAt)">Connected {{ formatDate(grant.createdAt) }}</span>
-                ·
-                <span :title="grant.lastUsedAt ? formatTitleDate(grant.lastUsedAt) : undefined">Last used {{ formatDate(grant.lastUsedAt, 'never') }}</span>
-              </p>
-            </div>
-            <UiButton
-              variant="outline"
-              size="sm"
-              text="Revoke"
-              :aria-label="`Revoke access for ${grant.clientHost}`"
-              rounded
-              @click="askRevoke(grant)"
-            />
-          </div>
-        </template>
-      </UiCard>
-
-      <p
-        v-if="state === 'ready' && !grants.length"
-        class="subtitle-2 text-muted mb-0"
-      >
-        No apps are connected.
-      </p>
-
-      <div v-if="isAll && grants.length > 1">
-        <UiButton
-          variant="text"
-          size="sm"
-          text="Revoke all connections"
-          rounded
-          @click="confirmRevokeAllDialog?.showDialog()"
+    <UiCard variant="pane">
+      <template #header>
+        <UiSubheadingContent
+          title="Connected Apps"
+          :subtitle="description"
+          as="h3"
+          gutter="none"
         />
-      </div>
-    </div>
+      </template>
+      <template #body>
+        <div class="d-grid gap-3">
+          <UiAlert
+            v-if="state === 'error'"
+            type="tonal"
+            variant="danger"
+            size="sm"
+            custom-class="mb-0"
+            message="Could not load the connected apps."
+          />
+          <UiAlert
+            v-if="error"
+            type="tonal"
+            variant="danger"
+            size="sm"
+            custom-class="mb-0"
+            :message="error"
+          />
+
+          <!-- Connector URL -->
+          <UiListGroup
+            v-if="isAll && connectorUrl"
+            variant="flush"
+          >
+            <UiListItem
+              title="Connector URL"
+              :text="connectorUrl"
+              icon="&#xe157;"
+              custom-icon-wrapper-class="bg-success-container"
+              custom-icon-class="text-on-success-container"
+              has-actions
+            >
+              <template #list-action>
+                <UiButton
+                  variant="text"
+                  size="sm"
+                  :text="copied ? 'Copied' : 'Copy URL'"
+                  aria-label="Copy the connector URL to add in Claude"
+                  @click="copy(connectorUrl)"
+                />
+              </template>
+            </UiListItem>
+          </UiListGroup>
+
+          <!-- Connections -->
+          <UiListGroup
+            v-if="grants.length"
+            variant="flush"
+          >
+            <UiListItem
+              v-for="grant in grants"
+              :key="grant.id"
+              :title="grantTitle(grant)"
+              :text="grantMeta(grant)"
+              icon="&#xf06c;"
+              custom-icon-wrapper-class="bg-secondary-container"
+              custom-icon-class="text-on-secondary-container"
+              has-actions
+            >
+              <template #list-action>
+                <UiBadge
+                  v-if="!grant.scopes.includes('posts:write')"
+                  variant="outline"
+                  size="sm"
+                  text="Read only"
+                />
+                <UiButton
+                  variant="text"
+                  size="sm"
+                  text="Disconnect"
+                  class="text-danger"
+                  :aria-label="`Disconnect ${grantTitle(grant)}`"
+                  @click="askDisconnect(grant)"
+                />
+              </template>
+            </UiListItem>
+          </UiListGroup>
+
+          <p
+            v-else-if="state === 'ready'"
+            class="subtitle-2 text-muted mb-0"
+          >
+            No apps are connected.
+          </p>
+
+          <div v-if="isAll && grants.length > 1">
+            <UiButton
+              variant="text"
+              size="sm"
+              text="Disconnect all apps"
+              class="text-danger"
+              @click="confirmDisconnectAllDialog?.showDialog()"
+            />
+          </div>
+        </div>
+      </template>
+    </UiCard>
 
     <UiConfirmModal
-      ref="confirmRevokeDialog"
-      :title="`Revoke ${selectedName}?`"
+      ref="confirmDisconnectDialog"
+      :title="`Disconnect ${selectedName}?`"
       :message="`${selectedName} loses access right away. It can be connected again from Claude.`"
-      confirm-label="Yes, revoke"
-      loading-label="Revoking..."
+      confirm-label="Yes, disconnect"
+      loading-label="Disconnecting..."
       variant="danger"
-      :is-loading="isRevoking"
-      @confirm="revokeSelected"
+      :is-loading="isDisconnecting"
+      @confirm="disconnectSelected"
     />
     <UiConfirmModal
-      ref="confirmRevokeAllDialog"
-      title="Revoke all connections?"
+      ref="confirmDisconnectAllDialog"
+      title="Disconnect all apps?"
       message="Every connected app loses access right away, for every staff member."
-      confirm-label="Yes, revoke all"
-      loading-label="Revoking..."
+      confirm-label="Yes, disconnect all"
+      loading-label="Disconnecting..."
       variant="danger"
-      :is-loading="isRevoking"
-      @confirm="revokeAll"
+      :is-loading="isDisconnecting"
+      @confirm="disconnectAll"
     />
   </section>
 </template>

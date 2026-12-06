@@ -125,8 +125,8 @@ How access works:
   `oauthTokens` and `oauthCodes`. A token only works for this admin's `/api/mcp`.
 - **Role check on every call:** the user behind a token must still be `admin` or `editor`; removing
   them from Admins cuts their connections off.
-- **Revoking:** each user sees and revokes their connections under **Account > Connected apps**; admins
-  see everyone's in **Settings**, with **Revoke all connections**. Setting `NUXT_MCP_ENABLED=false`
+- **Revoking:** each user sees and disconnects their apps under **Account > Connected Apps**; admins
+  see everyone's in **Settings**, with **Disconnect all apps**. Setting `NUXT_MCP_ENABLED=false`
   turns every MCP and OAuth route into a 404.
 
 Optional settings (comma-separated):

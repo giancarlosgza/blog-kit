@@ -156,10 +156,7 @@ async function onSaveForm() {
       </form>
 
       <!-- Connected apps (only when the MCP server is enabled) -->
-      <AppConnectionsList
-        scope="all"
-        class="mt-section"
-      />
+      <AppConnectionsList scope="all" />
     </div>
 
     <!-- Toast -->
