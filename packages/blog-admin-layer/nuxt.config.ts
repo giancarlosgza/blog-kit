@@ -52,6 +52,14 @@ export default defineNuxtConfig({
     blogUrl: '',
     geminiKey: '',
     plausibleToken: '',
+    // MCP server for AI drafting (off by default); lists are comma-separated
+    mcp: {
+      enabled: false,
+      /** Browser origins allowed to call `/api/mcp`; requests without an Origin header always pass. */
+      allowedOrigins: '',
+      /** Hosts whose OAuth client metadata documents are accepted; `*` allows any. */
+      allowedClientHosts: 'claude.ai,claude.com'
+    },
     public: {
       blogUrl: '',
       plausibleBaseUrl: '',
@@ -63,6 +71,14 @@ export default defineNuxtConfig({
   },
   routeRules: {
     '/posts/**': { ssr: false },
+    // OAuth consent: never cached, never framed, and the request never leaks to the app it redirects to
+    '/oauth/**': {
+      headers: {
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': 'frame-ancestors \'none\'',
+        'Referrer-Policy': 'same-origin'
+      }
+    },
     '/**': {
       headers: {
         'X-Frame-Options': 'DENY',
@@ -177,6 +193,8 @@ export default defineNuxtConfig({
     registerType: 'autoUpdate',
     workbox: {
       navigateFallback: '/',
+      // MCP and OAuth (discovery, consent, token) always come from the server, never the cached shell
+      navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//, /^\/oauth\//],
       cleanupOutdatedCaches: true,
       globPatterns: ['**/*.{js,css,html,png,svg,jpg,ico,woff2}'],
       globIgnores: ['**/material-symbols-rounded-full.woff2']

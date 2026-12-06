@@ -154,6 +154,9 @@ async function onSaveForm() {
       >
         <AppSettingsForm v-model:form="form" />
       </form>
+
+      <!-- Connected apps (only when the MCP server is enabled) -->
+      <AppConnectionsList scope="all" />
     </div>
 
     <!-- Toast -->

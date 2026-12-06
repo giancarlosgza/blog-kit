@@ -1,0 +1,465 @@
+import type { IPost, IPostActor, PostStatus, WidgetDescriptor } from '@giancarlosgza/blog-core'
+import type { Firestore } from 'firebase-admin/firestore'
+import type { OAuthScope } from '#admin/shared/models/oauth'
+import { SEO_DESCRIPTION_MAX, SEO_TITLE_MAX, toDateMs, toSlug } from '@giancarlosgza/blog-core'
+import { sanitizePostHtmlWithPolicy } from '@giancarlosgza/blog-core/sanitize'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
+import { addPostEvent, submitPostForReview } from '#admin/server/utils/postWorkflow'
+import { isPostStatus, resolvePostStatus, REVIEW_NOTE_MAX } from '#admin/shared/utils/post-status'
+import { normalizeWidgetProps } from '#admin/shared/utils/widget-props'
+
+/**
+ * The MCP tools as plain functions over Firestore, so they run in unit tests without the SDK or
+ * Nitro. Nothing here can publish, schedule, unpublish or delete, and no function writes
+ * `isPublished`, `publishAt` or `postContents`: an agent only ever produces hidden drafts.
+ */
+
+/** A refusal the agent should read and act on (bad input, wrong state); shown as the tool result. */
+export class McpToolError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'McpToolError'
+  }
+}
+
+export interface IMcpCaller {
+  uid: string
+  grantId: string
+  /** The staff user who approved the connection; history shows them as the actor. */
+  actor: IPostActor
+}
+
+export interface IMcpToolContext {
+  /** The site's widgets (`admin.widgets` in the app config). */
+  widgets: Record<string, WidgetDescriptor>
+  /** URL prefixes an `<img src>` may start with (the media bucket and the blog itself). */
+  imagePrefixes: string[]
+  /** Accent color for new posts when the agent gives none. */
+  defaultColor: string
+  /** The admin's origin, for links back to the editor. */
+  adminUrl: string
+}
+
+/** Scope each tool needs; the endpoint answers 403 `insufficient_scope` before the tool runs. */
+export const MCP_TOOL_SCOPES = {
+  list_posts: 'posts:read',
+  get_post: 'posts:read',
+  list_tags: 'posts:read',
+  list_series: 'posts:read',
+  list_widgets: 'posts:read',
+  create_draft: 'posts:write',
+  update_draft: 'posts:write',
+  submit_for_review: 'posts:write'
+} as const satisfies Record<string, OAuthScope>
+
+export type McpToolName = keyof typeof MCP_TOOL_SCOPES
+
+export const MCP_LIMITS = {
+  title: 150,
+  shortText: 300,
+  slug: 96,
+  /** Characters of HTML accepted as a body (Firestore documents cap at 1 MiB). */
+  body: 300_000,
+  /** Characters of HTML returned by `get_post` before truncating. */
+  bodyRead: 120_000,
+  tags: 8,
+  pageSize: 50,
+  /** Posts read to build a `list_posts` page; blogs beyond this need a real paged query. */
+  scan: 1000
+} as const
+
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+const EDITABLE_STATUSES: PostStatus[] = ['draft', 'changes']
+
+function toIso(value: unknown): string | null {
+  const ms = toDateMs(value as never)
+  return ms ? new Date(ms).toISOString() : null
+}
+
+function summarize(slug: string, post: IPost) {
+  return {
+    slug,
+    title: post.title ?? '',
+    shortText: post.shortText ?? '',
+    status: resolvePostStatus(post),
+    isPublished: post.isPublished === true,
+    tags: Array.isArray(post.tags) ? post.tags : [],
+    seriesSlug: post.seriesSlug ?? null,
+    seriesOrder: post.seriesOrder ?? null,
+    authorName: post.authorName || post.author || null,
+    createdAt: toIso(post.createdAt),
+    updatedAt: toIso(post.updatedAt)
+  }
+}
+
+// ---------- input checks ----------
+
+function optionalText(value: unknown, label: string, max: number): string | undefined {
+  if (value === undefined || value === null)
+    return undefined
+  if (typeof value !== 'string')
+    throw new McpToolError(`${label} must be a string.`)
+  const text = value.trim()
+  if (text.length > max)
+    throw new McpToolError(`${label} must be ${max} characters or fewer (got ${text.length}).`)
+  return text
+}
+
+function requiredText(value: unknown, label: string, max: number): string {
+  const text = optionalText(value, label, max)
+  if (!text)
+    throw new McpToolError(`${label} is required.`)
+  return text
+}
+
+function readSlug(value: unknown): string {
+  const slug = typeof value === 'string' ? value.trim() : ''
+  if (!slug || slug.length > MCP_LIMITS.slug || toSlug(slug) !== slug)
+    throw new McpToolError(`slug must be lowercase letters, digits and hyphens, at most ${MCP_LIMITS.slug} characters (e.g. "${toSlug(slug || 'my new post') || 'my-new-post'}").`)
+  return slug
+}
+
+function readColor(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '')
+    return undefined
+  if (typeof value !== 'string' || !HEX_COLOR.test(value.trim()))
+    throw new McpToolError('color must be a hex color such as #6366f1.')
+  return value.trim().toLowerCase()
+}
+
+async function readTags(db: Firestore, value: unknown): Promise<string[] | undefined> {
+  if (value === undefined || value === null)
+    return undefined
+  if (!Array.isArray(value) || value.some(tag => typeof tag !== 'string'))
+    throw new McpToolError('tags must be an array of tag names.')
+  const tags = [...new Set((value as string[]).map(tag => tag.trim()).filter(Boolean))]
+  if (tags.length > MCP_LIMITS.tags)
+    throw new McpToolError(`Use at most ${MCP_LIMITS.tags} tags.`)
+  if (tags.some(tag => tag.includes('/')))
+    throw new McpToolError('Tag names cannot contain "/".')
+
+  const snaps = await Promise.all(tags.map(tag => db.collection('tags').doc(tag).get()))
+  const missing = tags.filter((_, index) => !snaps[index]!.exists)
+  if (missing.length)
+    throw new McpToolError(`Unknown tag(s): ${missing.join(', ')}. Only existing tags can be used; call list_tags for the names (they are case-sensitive).`)
+  return tags
+}
+
+async function readSeries(db: Firestore, slugValue: unknown, orderValue: unknown): Promise<{ seriesSlug?: string, seriesOrder?: number }> {
+  if (slugValue === undefined || slugValue === null || slugValue === '') {
+    if (orderValue !== undefined && orderValue !== null)
+      throw new McpToolError('seriesOrder needs a seriesSlug.')
+    return {}
+  }
+  if (typeof slugValue !== 'string' || slugValue.includes('/'))
+    throw new McpToolError('seriesSlug must be the slug of an existing series.')
+  const seriesSlug = slugValue.trim()
+  if (!(await db.collection('series').doc(seriesSlug).get()).exists)
+    throw new McpToolError(`Unknown series "${seriesSlug}". Only existing series can be used; call list_series for the slugs.`)
+
+  if (orderValue === undefined || orderValue === null)
+    return { seriesSlug }
+  if (typeof orderValue !== 'number' || !Number.isInteger(orderValue) || orderValue < 1 || orderValue > 999)
+    throw new McpToolError('seriesOrder must be a whole number from 1 (the part number within the series).')
+  return { seriesSlug, seriesOrder: orderValue }
+}
+
+/**
+ * Cleans an agent's HTML: the publish sanitizer, plus images limited to the site's own media and
+ * widget placeholders checked against the site's descriptors. What was removed comes back as
+ * warnings so the agent (and the reviewer) knows the draft differs from what was sent.
+ */
+export function prepareAgentBody(html: unknown, context: IMcpToolContext): { contents: string, warnings: string[] } {
+  if (typeof html !== 'string' || !html.trim())
+    throw new McpToolError('body is required: the post as an HTML string.')
+  if (html.length > MCP_LIMITS.body)
+    throw new McpToolError(`body is too long (${html.length} characters, the limit is ${MCP_LIMITS.body}).`)
+
+  const report = sanitizePostHtmlWithPolicy(html, {
+    allowImage: src => context.imagePrefixes.some(prefix => src.startsWith(prefix)),
+    resolveWidget: (key, props) => {
+      const descriptor = Object.hasOwn(context.widgets, key) ? context.widgets[key] : undefined
+      if (!descriptor)
+        return null
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(props)
+      } catch {
+        parsed = {}
+      }
+      const form = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+      return JSON.stringify(normalizeWidgetProps(descriptor, form))
+    }
+  })
+
+  if (!report.html.replace(/<[^>]+>/g, '').trim() && !report.html.includes('data-blog-widget') && !report.html.includes('<img'))
+    throw new McpToolError('body has no content left after sanitizing. Send plain article HTML (p, h2, h3, ul, ol, blockquote, pre, code, a, table).')
+
+  const warnings: string[] = []
+  if (report.droppedImages.length)
+    warnings.push(`Removed ${report.droppedImages.length} image(s) that are not hosted in this blog's media library; a person can add images in the editor.`)
+  if (report.droppedWidgets.length)
+    warnings.push(`Removed unknown widget(s): ${[...new Set(report.droppedWidgets)].join(', ')}. Call list_widgets for the valid keys.`)
+  return { contents: report.html, warnings }
+}
+
+/** The one gate for every write to an existing post. */
+function assertAgentCanEdit(post: IPost, caller: IMcpCaller, action: string): void {
+  if (post.isPublished === true)
+    throw new McpToolError(`Cannot ${action}: this post is live. Changes to live posts are made by a person in the admin.`)
+  const status = resolvePostStatus(post)
+  if (!EDITABLE_STATUSES.includes(status))
+    throw new McpToolError(`Cannot ${action}: the post is ${status}. Only posts that are draft or changes (changes requested) can be edited.`)
+  if (!post.authorUuid || post.authorUuid !== caller.uid)
+    throw new McpToolError(`Cannot ${action}: this post belongs to another author.`)
+}
+
+/** Concurrency token: the newer of the metadata and the draft body save times (the editor saves them separately). */
+function revisionOf(post: IPost | undefined, draft: { updatedAt?: unknown } | undefined): number {
+  return Math.max(toDateMs(post?.updatedAt as never) ?? 0, toDateMs(draft?.updatedAt as never) ?? 0)
+}
+
+// ---------- read tools ----------
+
+export async function listPosts(db: Firestore, input: { status?: unknown, tag?: unknown, limit?: unknown, cursor?: unknown } = {}) {
+  if (input.status !== undefined && !isPostStatus(input.status))
+    throw new McpToolError('status must be one of draft, review, changes, scheduled, published.')
+  if (input.tag !== undefined && typeof input.tag !== 'string')
+    throw new McpToolError('tag must be a tag name.')
+  const limit = typeof input.limit === 'number' && Number.isInteger(input.limit) ? Math.min(Math.max(input.limit, 1), MCP_LIMITS.pageSize) : 20
+  const offset = typeof input.cursor === 'string' && /^\d+$/.test(input.cursor) ? Number(input.cursor) : 0
+
+  const snap = await db.collection('posts')
+    .select('title', 'shortText', 'status', 'isPublished', 'tags', 'seriesSlug', 'seriesOrder', 'authorName', 'author', 'createdAt', 'updatedAt')
+    .limit(MCP_LIMITS.scan)
+    .get()
+
+  // Sorted in memory: legacy posts store dates as numbers, newer ones as Timestamps
+  const posts = snap.docs
+    .map(doc => summarize(doc.id, doc.data() as IPost))
+    .filter(post => (input.status === undefined || post.status === input.status) && (input.tag === undefined || post.tags.includes(input.tag as string)))
+    .sort((a, b) => (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? ''))
+
+  const page = posts.slice(offset, offset + limit)
+  return {
+    posts: page,
+    total: posts.length,
+    nextCursor: offset + limit < posts.length ? String(offset + limit) : null
+  }
+}
+
+export async function getPost(db: Firestore, input: { slug?: unknown, version?: unknown }) {
+  const slug = readSlug(input.slug)
+  if (input.version !== undefined && input.version !== 'draft' && input.version !== 'published')
+    throw new McpToolError('version must be "draft" or "published".')
+
+  const [postSnap, draftSnap, contentSnap] = await Promise.all([
+    db.collection('posts').doc(slug).get(),
+    db.collection('postDrafts').doc(slug).get(),
+    db.collection('postContents').doc(slug).get()
+  ])
+  if (!postSnap.exists)
+    throw new McpToolError(`No post with the slug "${slug}".`)
+
+  const post = postSnap.data() as IPost
+  const draft = draftSnap.exists ? draftSnap.data() : undefined
+  const published = contentSnap.exists ? contentSnap.data() : undefined
+  // Same preference as the editor: the working draft, else the published body
+  const source = input.version === 'published' ? (published ? 'published' : 'none') : (draft ? 'draft' : published ? 'published' : 'none')
+  const body: string = (source === 'draft' ? draft?.contents : source === 'published' ? published?.contents : '') ?? ''
+
+  return {
+    ...summarize(slug, post),
+    seoTitle: post.seoTitle ?? null,
+    seoDescription: post.seoDescription ?? null,
+    color: post.color ?? null,
+    imageURL: post.imageURL ?? null,
+    imageAlt: post.imageAlt ?? null,
+    bodySource: source,
+    body: body.slice(0, MCP_LIMITS.bodyRead),
+    bodyTruncated: body.length > MCP_LIMITS.bodyRead,
+    /** Pass as `ifUpdatedAt` to update_draft. */
+    revision: revisionOf(post, draft)
+  }
+}
+
+export async function listTags(db: Firestore) {
+  const snap = await db.collection('tags').limit(500).get()
+  return {
+    tags: snap.docs
+      .map(doc => ({ name: doc.id, slug: (doc.get('slug') as string | undefined) ?? toSlug(doc.id), count: (doc.get('count') as number | undefined) ?? 0 }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  }
+}
+
+export async function listSeries(db: Firestore) {
+  const snap = await db.collection('series').limit(500).get()
+  return {
+    series: snap.docs
+      .map(doc => ({ slug: doc.id, name: (doc.get('name') as string | undefined) ?? doc.id, description: (doc.get('description') as string | undefined) ?? '' }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+}
+
+export function listWidgets(context: IMcpToolContext) {
+  return {
+    widgets: Object.values(context.widgets).map((descriptor) => {
+      const defaults = Object.fromEntries(Object.entries(descriptor.props).map(([key, schema]) => [key, schema.default]))
+      return {
+        key: descriptor.key,
+        name: descriptor.name,
+        description: descriptor.description,
+        props: descriptor.props,
+        /** Paste into the body as is, then change the props. */
+        example: `<div data-blog-widget="${descriptor.key}" data-props='${JSON.stringify(defaults).replace(/'/g, '&#39;')}'></div>`
+      }
+    })
+  }
+}
+
+// ---------- write tools ----------
+
+export interface ICreateDraftInput {
+  title?: unknown
+  slug?: unknown
+  shortText?: unknown
+  body?: unknown
+  tags?: unknown
+  seriesSlug?: unknown
+  seriesOrder?: unknown
+  seoTitle?: unknown
+  seoDescription?: unknown
+  color?: unknown
+}
+
+export async function createDraft(db: Firestore, caller: IMcpCaller, input: ICreateDraftInput, context: IMcpToolContext) {
+  const title = requiredText(input.title, 'title', MCP_LIMITS.title)
+  const slug = readSlug(input.slug === undefined || input.slug === null || input.slug === '' ? toSlug(title) : input.slug)
+  const shortText = optionalText(input.shortText, 'shortText', MCP_LIMITS.shortText)
+  const seoTitle = optionalText(input.seoTitle, 'seoTitle', SEO_TITLE_MAX)
+  const seoDescription = optionalText(input.seoDescription, 'seoDescription', SEO_DESCRIPTION_MAX)
+  const color = readColor(input.color) ?? context.defaultColor
+  const { contents, warnings } = prepareAgentBody(input.body, context)
+  const tags = (await readTags(db, input.tags)) ?? []
+  const series = await readSeries(db, input.seriesSlug, input.seriesOrder)
+
+  // Byline from the caller's author profile when there is one, else their staff name
+  const author = (await db.collection('authors').doc(caller.uid).get()).data()
+  const authorName = (typeof author?.name === 'string' && author.name.trim()) || caller.actor.name
+
+  const ref = db.collection('posts').doc(slug)
+  const draftRef = db.collection('postDrafts').doc(slug)
+  const contentRef = db.collection('postContents').doc(slug)
+
+  const now = await db.runTransaction(async (tx) => {
+    const [postSnap, draftSnap, contentSnap] = await Promise.all([tx.get(ref), tx.get(draftRef), tx.get(contentRef)])
+    if (postSnap.exists || draftSnap.exists || contentSnap.exists)
+      throw new McpToolError(`A post with the slug "${slug}" already exists. Slugs never change and nothing is overwritten: pick another slug, or use update_draft if it is your draft.`)
+
+    const at = Timestamp.now()
+    tx.create(ref, {
+      title,
+      ...(shortText ? { shortText } : {}),
+      color,
+      tags,
+      ...series,
+      ...(seoTitle ? { seoTitle } : {}),
+      ...(seoDescription ? { seoDescription } : {}),
+      authorUuid: caller.uid,
+      authorName,
+      ...(typeof author?.photoURL === 'string' && author.photoURL ? { authorPhotoURL: author.photoURL } : {}),
+      ...(typeof author?.slug === 'string' && author.slug ? { authorSlug: author.slug } : {}),
+      isPublished: false,
+      status: 'draft',
+      createdAt: at,
+      updatedAt: at
+    })
+    tx.create(draftRef, { contents, updatedAt: at })
+    addPostEvent(tx, ref, { type: 'created', to: 'draft', note: 'Created by an AI agent over MCP', actor: caller.actor }, at)
+    return at
+  })
+
+  return {
+    slug,
+    status: 'draft' as const,
+    isPublished: false,
+    adminUrl: `${context.adminUrl}/posts/${slug}`,
+    revision: now.toMillis(),
+    warnings
+  }
+}
+
+export interface IUpdateDraftInput extends ICreateDraftInput {
+  ifUpdatedAt?: unknown
+}
+
+export async function updateDraft(db: Firestore, caller: IMcpCaller, input: IUpdateDraftInput, context: IMcpToolContext) {
+  const slug = readSlug(input.slug)
+  if (typeof input.ifUpdatedAt !== 'number' || !Number.isFinite(input.ifUpdatedAt))
+    throw new McpToolError('ifUpdatedAt is required: the "revision" number from get_post, so edits made in the meantime are never overwritten.')
+
+  const patch: Record<string, unknown> = {}
+  const clearable = (key: string, value: string | undefined) => {
+    if (value !== undefined)
+      patch[key] = value || FieldValue.delete()
+  }
+  if (input.title !== undefined)
+    patch.title = requiredText(input.title, 'title', MCP_LIMITS.title)
+  clearable('shortText', optionalText(input.shortText, 'shortText', MCP_LIMITS.shortText))
+  clearable('seoTitle', optionalText(input.seoTitle, 'seoTitle', SEO_TITLE_MAX))
+  clearable('seoDescription', optionalText(input.seoDescription, 'seoDescription', SEO_DESCRIPTION_MAX))
+  const color = readColor(input.color)
+  if (color)
+    patch.color = color
+  const tags = await readTags(db, input.tags)
+  if (tags)
+    patch.tags = tags
+  if (input.seriesSlug !== undefined) {
+    const series = await readSeries(db, input.seriesSlug, input.seriesOrder)
+    patch.seriesSlug = series.seriesSlug ?? FieldValue.delete()
+    patch.seriesOrder = series.seriesOrder ?? FieldValue.delete()
+  } else if (input.seriesOrder !== undefined) {
+    throw new McpToolError('seriesOrder needs a seriesSlug.')
+  }
+  const body = input.body === undefined ? null : prepareAgentBody(input.body, context)
+
+  if (!Object.keys(patch).length && !body)
+    throw new McpToolError('Nothing to update: send at least one of title, shortText, body, tags, seriesSlug, seoTitle, seoDescription, color.')
+
+  const ref = db.collection('posts').doc(slug)
+  const draftRef = db.collection('postDrafts').doc(slug)
+
+  const result = await db.runTransaction(async (tx) => {
+    const [postSnap, draftSnap] = await Promise.all([tx.get(ref), tx.get(draftRef)])
+    if (!postSnap.exists)
+      throw new McpToolError(`No post with the slug "${slug}".`)
+    const post = postSnap.data() as IPost
+    assertAgentCanEdit(post, caller, 'update this post')
+
+    const revision = revisionOf(post, draftSnap.exists ? draftSnap.data() : undefined)
+    if (revision !== input.ifUpdatedAt)
+      throw new McpToolError(`The post changed since you read it (it is now at revision ${revision}). Call get_post again, redo your changes on that version and retry.`)
+
+    const at = Timestamp.now()
+    tx.update(ref, { ...patch, updatedAt: at })
+    if (body)
+      tx.set(draftRef, { contents: body.contents, updatedAt: at }, { merge: true })
+    return { at, status: resolvePostStatus(post) }
+  })
+
+  return {
+    slug,
+    status: result.status,
+    isPublished: false,
+    adminUrl: `${context.adminUrl}/posts/${slug}`,
+    revision: result.at.toMillis(),
+    warnings: body?.warnings ?? []
+  }
+}
+
+export async function submitForReview(db: Firestore, caller: IMcpCaller, input: { slug?: unknown, note?: unknown }) {
+  const slug = readSlug(input.slug)
+  const note = optionalText(input.note, 'note', REVIEW_NOTE_MAX) || undefined
+  const response = await submitPostForReview(db, slug, caller.actor, note, post => assertAgentCanEdit(post, caller, 'submit this post'))
+  return { slug, status: response.status, isPublished: response.isPublished }
+}

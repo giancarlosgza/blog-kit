@@ -8,7 +8,7 @@ the admin (`@giancarlosgza/blog-admin-layer`); the blog only reads it. Rules and
 Readers must accept both (`useDateValue().normalizeDateValue` handles Date, Timestamp,
 `{ seconds }`, seconds or ms numbers and ISO strings).
 
-The database has 7 collections.
+The database has 9 content collections, plus 3 server-only OAuth collections when the admin's MCP server is enabled.
 
 ---
 
@@ -77,6 +77,23 @@ Post metadata (listing cards, SEO, filters).
 | `seriesOrder` | `number` | *Optional*. 1-based part number within the series. |
 | `featured` | `boolean` | *Optional*. Shown in the home hero (published posts only, max 3). |
 | `featuredOrder` | `number` | *Optional*. Hero order among featured posts, lower first; ties fall back to newest first. |
+| `status` | `'draft' \| 'review' \| 'changes' \| 'scheduled' \| 'published'` | Editorial workflow state. Missing on legacy docs, where it is derived from `isPublished`. Only the server routes and the scheduler change it. |
+| `publishAt` | `Timestamp` | *Optional*. When a `scheduled` post goes live. |
+| `review` | `map` | *Optional*. The current review cycle: `round`, `submittedAt`, `submittedBy` (`{ uid, name }`), `note`, and after a change request `requestedAt`, `requestedBy`, `reasons`, `resolved`. |
+
+### Subcollection: `posts/{slug}/events`
+Workflow history, written by the server only (admin routes, the MCP server and the scheduler).
+
+* **Document ID**: auto ID
+
+| Field Name | Type | Description |
+| :--- | :--- | :--- |
+| `type` | `string` | `created`, `submitted`, `withdrawn`, `changes_requested`, `resolved`, `resubmitted`, `approved`, `scheduled`, `published` or `unpublished`. |
+| `from` / `to` | `string` | *Optional*. Status before and after. |
+| `note` | `string` | *Optional*. The submitter's or reviewer's note; drafts created by an AI agent say so here. |
+| `reasons` | `string[]` | *Optional*. Quick reasons of a change request. |
+| `actor` | `map` | `{ uid, name }`; `{ uid: 'system', name: 'Scheduler' }` for scheduled publishes. |
+| `at` | `Timestamp` | When it happened. |
 
 ---
 
@@ -149,16 +166,89 @@ Site-wide configuration.
 
 ---
 
+## 9. `ai_recommendations`
+Saved Gemini runs of the admin's AI recommendations page. **Staff only**.
+
+* **Document ID**: auto ID
+
+| Field Name | Type | Description |
+| :--- | :--- | :--- |
+| `kind` | `string` | Run type (e.g. `recommendations`, `analysis`). |
+| `prompt` | `string` | The prompt that produced the run. |
+| `model` | `string` | Gemini model used. |
+| `pinned` | `array` | Items the staff pinned from the result. |
+| `createdAt` | `Timestamp` | Creation time. |
+
+---
+
+## OAuth collections (MCP server)
+Written and read only by the admin's server (Admin SDK) when its MCP server is enabled; the rules
+deny every client. Tokens and codes are stored as SHA-256 hashes, never in plain text. A Firestore
+TTL policy on `expiresAt` (in `firestore.indexes.json`) deletes expired documents.
+
+### `oauthGrants`
+One approved connection: a staff user who let an app (e.g. Claude) in. Revoking it ends its tokens.
+
+* **Document ID**: auto ID
+
+| Field Name | Type | Description |
+| :--- | :--- | :--- |
+| `uid` | `string` | Staff user who approved (`admins/{uid}`). |
+| `clientId` | `string` | URL of the app's client metadata document. |
+| `clientHost` | `string` | Host of that URL; what the admin shows as the app. |
+| `clientName` | `string` | *Optional*. Name the app gives itself. |
+| `scopes` | `string[]` | `posts:read`, `posts:write`. |
+| `resource` | `string` | The MCP endpoint the tokens are valid for. |
+| `createdAt` | `Timestamp` | When it was approved. |
+| `lastUsedAt` | `Timestamp` | *Optional*. Last tool call or refresh (written at most every 5 minutes). |
+| `revokedAt` | `Timestamp` | *Optional*. Set when revoked. |
+| `expiresAt` | `Timestamp` | 60 days after the last refresh; TTL field. |
+
+### `oauthTokens`
+Access tokens (1 hour) and refresh tokens (60 days, rotated on every use).
+
+* **Document ID**: SHA-256 hash of the token
+
+| Field Name | Type | Description |
+| :--- | :--- | :--- |
+| `type` | `'access' \| 'refresh'` | Token kind. |
+| `grantId` | `string` | The `oauthGrants` doc it belongs to. |
+| `uid`, `clientId`, `scopes`, `resource` | | Copied from the grant, so a tool call needs one read. |
+| `rotatedAt` | `Timestamp` | *Optional*. Refresh tokens only: when it was exchanged; a later replay revokes the grant. |
+| `expiresAt` | `Timestamp` | Expiry; TTL field. |
+
+### `oauthCodes`
+Single-use authorization codes (60 seconds), bound to the PKCE challenge.
+
+* **Document ID**: SHA-256 hash of the code
+
+| Field Name | Type | Description |
+| :--- | :--- | :--- |
+| `clientId`, `clientHost`, `clientName` | `string` | The app that asked. |
+| `redirectUri` | `string` | Where the code was sent; must match at the token endpoint. |
+| `codeChallenge` | `string` | PKCE S256 challenge. |
+| `resource` | `string` | The MCP endpoint the request was for. |
+| `uid` | `string` | Staff user who approved. |
+| `scopes` | `string[]` | Approved scopes. |
+| `usedAt` | `Timestamp` | *Optional*. Set when redeemed. |
+| `grantId` | `string` | *Optional*. The grant the code produced; a second use revokes it. |
+| `expiresAt` | `Timestamp` | Expiry; TTL field. |
+
+---
+
 ## Security rules (summary)
 Source: `packages/blog-firebase/firestore.rules`. Staff = authenticated user whose `admins/{uid}` doc has `role` `admin` or `editor`; admin = `role == 'admin'`.
 
 | Collection | Read | Write |
 | :--- | :--- | :--- |
-| `posts` | Public when `isPublished == true`; staff always | Staff |
-| `postContents` | Public only when the parent `posts/{slug}` is published; staff always | Staff |
+| `posts` | Public when `isPublished == true`; staff always | Staff; editors cannot change the workflow fields (`isPublished`, `status`, `publishAt`, `review`) |
+| `postContents` | Public only when the parent `posts/{slug}` is published; staff always | Admin |
 | `postDrafts` | Staff | Staff |
 | `authors` | Public | Staff |
 | `tags` | Public | Staff |
 | `series` | Public | Staff |
 | `settings` | Public | Admin |
+| `posts/{slug}/events` | Staff | Nobody (server only) |
+| `ai_recommendations` | Staff | Staff |
 | `admins` | `get`: staff or the user's own doc; `list`: admin | Admin |
+| `oauthGrants`, `oauthTokens`, `oauthCodes` | Nobody (server only) | Nobody (server only) |

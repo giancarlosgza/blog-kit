@@ -1,3 +1,5 @@
+import type { WidgetDescriptor } from '@giancarlosgza/blog-core'
+
 /** A one-click prompt on the AI recommendations page. */
 export interface IAdminAiChip {
   label: string
@@ -29,6 +31,12 @@ export default defineAppConfig({
       termsUrl: '',
       privacyUrl: ''
     },
+    /**
+     * Widget descriptors by key, as plain data. Declare them here (not only in a
+     * `blogWidgetRegistry` plugin) when the server must know them too: the MCP server lists them
+     * to AI agents and checks widget placeholders in the drafts they send.
+     */
+    widgets: {} as Record<string, WidgetDescriptor>,
     ai: {
       /** "the X blog (host)" as the editor prompts name it. */
       blog: 'the blog',

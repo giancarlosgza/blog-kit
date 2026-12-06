@@ -135,6 +135,15 @@ describe('nginx', () => {
     expect(config).toContain('proxy_pass http://127.0.0.1:3004;')
   })
 
+  // The admin's MCP server needs /api/mcp, /oauth/* and /.well-known/* to reach the app untouched
+  it('proxies every path to the app, with the client address for rate limits', () => {
+    const config = renderSite({ domain: 'admin.example.com', aliases: [], port: 3004 })
+    expect(config.match(/location /g)).toEqual(['location '])
+    expect(config).toContain('location / {\n        proxy_pass http://127.0.0.1:3004;')
+    expect(config).toContain('proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;')
+    expect(config).toContain('proxy_set_header X-Forwarded-Proto $scheme;')
+  })
+
   it('embeds the site in a quoted heredoc so nginx variables are not expanded', () => {
     const script = createSiteScript(renderSite({ domain: 'example.com', aliases: [], port: 3004 }))
     expect(script).toContain('<<\'BLOG_DEPLOY_SITE\'\nserver {')

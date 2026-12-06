@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sanitizeBlogHtml, sanitizePostHtml } from '../src/sanitize'
+import { sanitizeBlogHtml, sanitizePostHtml, sanitizePostHtmlWithPolicy } from '../src/sanitize'
 
 const sanitizers = [
   ['publish (sanitizePostHtml)', sanitizePostHtml],
@@ -85,5 +85,39 @@ describe('render keeps published markup', () => {
   it.each(fixtures)('%s', (fixture) => {
     const published = sanitizePostHtml(fixture)
     expect(sanitizeBlogHtml(published)).toBe(published)
+  })
+})
+
+describe('sanitizePostHtmlWithPolicy', () => {
+  const allowImage = (src: string) => src.startsWith('https://cdn.example.com/')
+  const resolveWidget = (key: string, props: string) => (key === 'palette' ? JSON.stringify({ ...JSON.parse(props), checked: true }) : null)
+
+  it('behaves like sanitizePostHtml without a policy', () => {
+    const dirty = '<p onclick="x()">Hi</p><img src="https://x.dev/a.png"><div data-blog-widget="any" data-props="{}"></div><script>x()</script>'
+    expect(sanitizePostHtmlWithPolicy(dirty)).toEqual({ html: sanitizePostHtml(dirty), droppedImages: [], droppedWidgets: [] })
+  })
+
+  it('drops and reports images the policy rejects', () => {
+    const report = sanitizePostHtmlWithPolicy('<p>A</p><img src="https://evil.dev/track.png"><img src="https://cdn.example.com/a.png" alt="A">', { allowImage })
+    expect(report.html).toBe('<p>A</p><img src="https://cdn.example.com/a.png" alt="A" class="img-fluid" />')
+    expect(report.droppedImages).toEqual(['https://evil.dev/track.png'])
+  })
+
+  it('normalizes known widgets and drops unknown ones', () => {
+    const report = sanitizePostHtmlWithPolicy(`<div data-blog-widget="palette" data-props='{"n":1}'></div><div data-blog-widget="nope" data-props="{}">gone</div><div class="note">kept</div>`, { resolveWidget })
+    expect(report.droppedWidgets).toEqual(['nope'])
+    expect(report.html).toContain('data-blog-widget="palette"')
+    expect(report.html).toContain('{&quot;n&quot;:1,&quot;checked&quot;:true}')
+    expect(report.html).not.toContain('nope')
+    expect(report.html).toContain('<div class="note">kept</div>')
+  })
+
+  it('still strips scripts and handlers', () => {
+    const report = sanitizePostHtmlWithPolicy('<p onclick="x()">Hi</p><script>alert(1)</script><a href="javascript:x()">L</a>', { allowImage, resolveWidget })
+    expect(report.html).toBe('<p>Hi</p><a>L</a>')
+  })
+
+  it('returns an empty report for empty input', () => {
+    expect(sanitizePostHtmlWithPolicy('')).toEqual({ html: '', droppedImages: [], droppedWidgets: [] })
   })
 })

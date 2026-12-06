@@ -207,5 +207,8 @@ const providerInfo = computed((): IProviderInfo => {
         </UiCard>
       </div>
     </div>
+
+    <!-- Connected apps (only when the MCP server is enabled) -->
+    <AppConnectionsList class="mt-section mt-section-lg" />
   </div>
 </template>
