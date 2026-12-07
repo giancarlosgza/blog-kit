@@ -88,9 +88,9 @@ Workflow history, written by the server only (admin routes, the MCP server and t
 
 | Field Name | Type | Description |
 | :--- | :--- | :--- |
-| `type` | `string` | `created`, `submitted`, `withdrawn`, `changes_requested`, `resolved`, `resubmitted`, `approved`, `scheduled`, `published` or `unpublished`. |
+| `type` | `string` | `created`, `submitted`, `withdrawn`, `changes_requested`, `resolved`, `resubmitted`, `approved`, `scheduled`, `published`, `unpublished` or `image_added` (an AI agent added an image to the draft over MCP; the note names the use, the file, the source host and the credit). |
 | `from` / `to` | `string` | *Optional*. Status before and after. |
-| `note` | `string` | *Optional*. The submitter's or reviewer's note; drafts created by an AI agent say so here. |
+| `note` | `string` | *Optional*. The submitter's or reviewer's note; drafts created by an AI agent say so here, and `image_added` events say where the image came from. |
 | `reasons` | `string[]` | *Optional*. Quick reasons of a change request. |
 | `actor` | `map` | `{ uid, name }`; `{ uid: 'system', name: 'Scheduler' }` for scheduled publishes. |
 | `at` | `Timestamp` | When it happened. |

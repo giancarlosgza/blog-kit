@@ -186,6 +186,12 @@ function disconnectAll() {
                   size="sm"
                   text="Read only"
                 />
+                <UiBadge
+                  v-if="grant.scopes.includes('media:write')"
+                  variant="outline"
+                  size="sm"
+                  text="Adds images"
+                />
                 <UiButton
                   variant="text"
                   size="sm"

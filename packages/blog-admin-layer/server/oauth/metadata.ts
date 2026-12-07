@@ -1,4 +1,5 @@
-import { OAUTH_SCOPES, OFFLINE_ACCESS_SCOPE } from '#admin/shared/models/oauth'
+import type { OAuthScope } from '#admin/shared/models/oauth'
+import { DEFAULT_OAUTH_SCOPES, OAUTH_SCOPES, OFFLINE_ACCESS_SCOPE } from '#admin/shared/models/oauth'
 
 export const MCP_PATH = '/api/mcp'
 export const AUTHORIZE_PATH = '/oauth/authorize'
@@ -30,6 +31,11 @@ export function resolveMcpUrls(siteUrl: string | undefined | null, isDev = false
   return { issuer: url.origin, resource: `${url.origin}${MCP_PATH}` }
 }
 
+/** Scopes this server advertises and grants: `media:write` only while uploads are enabled. */
+export function offeredScopes(uploads: boolean): OAuthScope[] {
+  return uploads ? [...OAUTH_SCOPES] : [...DEFAULT_OAUTH_SCOPES]
+}
+
 /** Same resource with or without a trailing slash, in any letter case of scheme and host. */
 export function isSameResource(a: string, b: string): boolean {
   const normalize = (value: string) => {
@@ -45,11 +51,11 @@ export function isSameResource(a: string, b: string): boolean {
 }
 
 /** RFC 9728 document. Claude uses the first `authorization_servers` entry only. */
-export function protectedResourceMetadata(urls: IMcpUrls, resourceName: string) {
+export function protectedResourceMetadata(urls: IMcpUrls, resourceName: string, scopes: readonly OAuthScope[] = DEFAULT_OAUTH_SCOPES) {
   return {
     resource: urls.resource,
     authorization_servers: [urls.issuer],
-    scopes_supported: [...OAUTH_SCOPES],
+    scopes_supported: [...scopes],
     bearer_methods_supported: ['header'],
     resource_name: resourceName
   }
@@ -59,7 +65,7 @@ export function protectedResourceMetadata(urls: IMcpUrls, resourceName: string) 
  * RFC 8414 document. Claude picks CIMD when it sees both `client_id_metadata_document_supported`
  * and `none` as a token endpoint auth method; there is no registration endpoint on purpose.
  */
-export function authorizationServerMetadata(urls: IMcpUrls) {
+export function authorizationServerMetadata(urls: IMcpUrls, scopes: readonly OAuthScope[] = DEFAULT_OAUTH_SCOPES) {
   return {
     issuer: urls.issuer,
     authorization_endpoint: `${urls.issuer}${AUTHORIZE_PATH}`,
@@ -71,17 +77,20 @@ export function authorizationServerMetadata(urls: IMcpUrls) {
     token_endpoint_auth_methods_supported: ['none'],
     revocation_endpoint_auth_methods_supported: ['none'],
     code_challenge_methods_supported: ['S256'],
-    scopes_supported: [...OAUTH_SCOPES, OFFLINE_ACCESS_SCOPE],
+    scopes_supported: [...scopes, OFFLINE_ACCESS_SCOPE],
     client_id_metadata_document_supported: true,
     authorization_response_iss_parameter_supported: true
   }
 }
 
-/** `WWW-Authenticate` value for a 401 (no or bad token) or a 403 (`insufficient_scope`). */
+/**
+ * `WWW-Authenticate` value for a 401 (no or bad token) or a 403 (`insufficient_scope`). `scopes`
+ * defaults to the scopes offered while uploads are off.
+ */
 export function bearerChallenge(urls: IMcpUrls, options: { error?: 'invalid_token' | 'insufficient_scope', description?: string, scopes?: readonly string[] } = {}): string {
   const parts = [
     `resource_metadata="${urls.issuer}${PROTECTED_RESOURCE_PATH}${MCP_PATH}"`,
-    `scope="${(options.scopes ?? OAUTH_SCOPES).join(' ')}"`
+    `scope="${(options.scopes ?? DEFAULT_OAUTH_SCOPES).join(' ')}"`
   ]
   if (options.error)
     parts.unshift(`error="${options.error}"`)

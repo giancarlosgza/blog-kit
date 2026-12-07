@@ -58,7 +58,11 @@ export default defineNuxtConfig({
       /** Browser origins allowed to call `/api/mcp`; requests without an Origin header always pass. */
       allowedOrigins: '',
       /** Hosts whose OAuth client metadata documents are accepted; `*` allows any. */
-      allowedClientHosts: 'claude.ai,claude.com'
+      allowedClientHosts: 'claude.ai,claude.com',
+      /** Lets agents add images to their own drafts (`upload_image`, scope `media:write`). */
+      uploads: false,
+      /** Hosts `upload_image` may import an image URL from (exact names, comma-separated); empty allows bytes only. */
+      allowedImageHosts: ''
     },
     public: {
       blogUrl: '',

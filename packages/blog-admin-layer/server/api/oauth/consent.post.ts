@@ -22,7 +22,7 @@ export default defineEventHandler(async (event): Promise<{ redirectTo: string }>
 
   try {
     const client = await resolveOAuthClient(body.params.client_id, settings)
-    const request = validateAuthorizeRequest(body.params, client, settings.resource)
+    const request = validateAuthorizeRequest(body.params, client, settings.resource, settings.scopes)
     if (!body.approve)
       return { redirectTo: denyAuthorizeRequest(request, settings.issuer) }
 

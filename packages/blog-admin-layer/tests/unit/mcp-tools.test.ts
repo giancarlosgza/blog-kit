@@ -46,6 +46,7 @@ const context: IMcpToolContext = {
     mediaFile('posts/misc/notes.pdf', { contentType: 'application/pdf' }),
     mediaFile('authors/user-1/me.webp')
   ]).media,
+  uploads: null,
   blogOrigin: 'https://blog.example.com',
   defaultColor: '#6366f1',
   adminUrl: 'https://admin.example.com'
@@ -86,7 +87,7 @@ async function expectRefusal(promise: Promise<unknown>, pattern: RegExp) {
 }
 
 describe('tool scopes', () => {
-  it('maps every read tool to posts:read and every write tool to posts:write', () => {
+  it('maps every read tool to posts:read, every draft tool to posts:write and upload_image to media:write', () => {
     expect(MCP_TOOL_SCOPES).toEqual({
       list_posts: 'posts:read',
       get_post: 'posts:read',
@@ -97,15 +98,17 @@ describe('tool scopes', () => {
       get_media: 'posts:read',
       create_draft: 'posts:write',
       update_draft: 'posts:write',
-      submit_for_review: 'posts:write'
+      submit_for_review: 'posts:write',
+      upload_image: 'media:write'
     })
   })
 
-  it('has ten tools, none that publishes, schedules, deletes, uploads or touches settings or users', () => {
-    expect(Object.keys(MCP_TOOL_SCOPES)).toHaveLength(10)
-    expect(Object.keys(MCP_TOOL_SCOPES).filter(name => /publish|schedule|delete|upload|remove|rename|move|setting|user|admin/.test(name))).toEqual([])
-    // The media tools only read
+  it('has eleven tools, none that publishes, schedules, deletes, replaces or touches settings or users', () => {
+    expect(Object.keys(MCP_TOOL_SCOPES)).toHaveLength(11)
+    expect(Object.keys(MCP_TOOL_SCOPES).filter(name => /publish|schedule|delete|replace|remove|rename|move|setting|user|admin/.test(name))).toEqual([])
+    // The media tools only read; the one tool that writes a file is upload_image, behind its own scope
     expect(Object.keys(MCP_TOOL_SCOPES).filter(name => name.includes('media'))).toEqual(['list_media', 'get_media'])
+    expect(Object.entries(MCP_TOOL_SCOPES).filter(([, scope]) => scope === 'media:write').map(([name]) => name)).toEqual(['upload_image'])
   })
 })
 

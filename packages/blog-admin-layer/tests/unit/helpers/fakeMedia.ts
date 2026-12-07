@@ -24,9 +24,17 @@ export function mediaFile(path: string, overrides: Partial<IMediaFile> = {}): IM
   }
 }
 
-/** An in-memory media library; `reads` records what `read` was asked for. */
+export interface IStoredObject {
+  path: string
+  data: Buffer
+  contentType: string
+  metadata: Record<string, string>
+}
+
+/** An in-memory media library; `reads` records what `read` was asked for, `stored` what `store` wrote. */
 export function createFakeMedia(files: IMediaFile[], usage: MediaUsageMap = {}) {
   const reads: string[] = []
+  const stored: IStoredObject[] = []
   const media: IMcpMedia = {
     bucket: MEDIA_BUCKET,
     list: async () => files,
@@ -39,7 +47,13 @@ export function createFakeMedia(files: IMediaFile[], usage: MediaUsageMap = {}) 
       if (file.size > maxBytes)
         throw new McpToolError(`${path} is too large.`)
       return { data: Buffer.from(`bytes of ${path}`), contentType: file.contentType }
+    },
+    store: async (path, data, { contentType, metadata }) => {
+      if (files.some(file => file.path === path) || stored.some(object => object.path === path))
+        throw new Error(`An object exists at ${path}`)
+      stored.push({ path, data, contentType, metadata })
+      return { url: mediaUrl(path) }
     }
   }
-  return { media, reads }
+  return { media, reads, stored }
 }

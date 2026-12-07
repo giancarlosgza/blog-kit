@@ -1,13 +1,14 @@
 import type { H3Event } from 'h3'
 import type { IMcpAuditEntry } from '#admin/server/mcp/run'
 import type { IMcpServerDeps } from '#admin/server/mcp/server'
-import type { McpToolName } from '#admin/server/mcp/tools'
+import type { IMcpMedia, IMcpUploads, McpToolName } from '#admin/server/mcp/tools'
 import type { AdminRole } from '#admin/shared/models/admin'
 import type { OAuthScope } from '#admin/shared/models/oauth'
 import { Buffer } from 'node:buffer'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { buildMcpServer } from '#admin/server/mcp/server'
 import { MCP_TOOL_SCOPES } from '#admin/server/mcp/tools'
+import { fetchImage } from '#admin/server/mcp/uploads'
 import { GRANT_TOUCH_INTERVAL_MS, verifyAccessToken } from '#admin/server/oauth/flows'
 import { bearerChallenge } from '#admin/server/oauth/metadata'
 import { ADMIN_ROLES } from '#admin/shared/models/admin'
@@ -33,13 +34,16 @@ type ChallengeOptions = Parameters<typeof bearerChallenge>[1]
 /** 401 / 403 with the `WWW-Authenticate` challenge that tells Claude where to authorize. */
 function challenge(event: H3Event, settings: IMcpSettings, status: 401 | 403, options: ChallengeOptions = {}) {
   setResponseStatus(event, status)
-  setResponseHeader(event, 'WWW-Authenticate', bearerChallenge(settings, options))
+  setResponseHeader(event, 'WWW-Authenticate', bearerChallenge(settings, { scopes: settings.scopes, ...options }))
   setResponseHeader(event, 'Cache-Control', 'no-store')
   return { error: options.error ?? 'unauthorized', error_description: options.description ?? 'Authentication is required' }
 }
 
-/** Scopes the request's tool calls need but the token lacks (a legacy batch can hold several calls). */
-function missingScopes(rawBody: string, granted: OAuthScope[]): OAuthScope[] {
+/**
+ * Scopes the request's tool calls need but the token lacks (a legacy batch can hold several calls).
+ * With uploads off `upload_image` does not exist, so it is left to the SDK to answer as unknown.
+ */
+function missingScopes(rawBody: string, granted: OAuthScope[], offered: OAuthScope[]): OAuthScope[] {
   let payload: unknown
   try {
     payload = JSON.parse(rawBody)
@@ -50,7 +54,7 @@ function missingScopes(rawBody: string, granted: OAuthScope[]): OAuthScope[] {
   const needed = messages
     .filter(message => message?.method === 'tools/call' && typeof message.params?.name === 'string')
     .map(message => MCP_TOOL_SCOPES[message.params.name as McpToolName])
-    .filter((scope): scope is OAuthScope => !!scope && !granted.includes(scope))
+    .filter((scope): scope is OAuthScope => !!scope && offered.includes(scope) && !granted.includes(scope))
   return [...new Set(needed)]
 }
 
@@ -62,6 +66,19 @@ function blogOrigin(event: H3Event): string | null {
   } catch {
     // No blog URL configured: only the media library is allowed
     return null
+  }
+}
+
+/** What `upload_image` needs, or null while uploads are off or there is no media library. */
+function mcpUploads(settings: IMcpSettings, media: IMcpMedia | null, grantId: string): IMcpUploads | null {
+  if (!settings.uploads || !media)
+    return null
+  return {
+    allowedHosts: settings.allowedImageHosts,
+    limit: slug => !withinMcpLimit('uploads', grantId) ? 'connection' : !withinMcpLimit('draftUploads', slug) ? 'draft' : null,
+    fetch: fetchImage,
+    // Loaded on first use, so the native module stays out of every other request
+    process: async data => (await import('#admin/server/mcp/imageProcessor')).processImage(data)
   }
 }
 
@@ -120,7 +137,7 @@ export default defineEventHandler(async (event) => {
   if (Buffer.byteLength(rawBody) > MAX_BODY_BYTES)
     throw createError({ statusCode: 413, statusMessage: 'Payload Too Large' })
 
-  const missing = missingScopes(rawBody, token.scopes)
+  const missing = missingScopes(rawBody, token.scopes, settings.scopes)
   if (missing.length)
     return challenge(event, settings, 403, { error: 'insufficient_scope', description: `This connection lacks the ${missing.join(' ')} scope`, scopes: [...new Set([...token.scopes, ...missing])] })
 
@@ -130,12 +147,14 @@ export default defineEventHandler(async (event) => {
   }
 
   const appConfig = useAppConfig().admin
+  const media = mcpMedia(event)
   const deps: IMcpServerDeps = {
     db,
     caller: { uid: token.uid, grantId: token.grantId, actor: actorFromAdmin(token.uid, admin) },
     context: {
       widgets: appConfig.widgets ?? {},
-      media: mcpMedia(event),
+      media,
+      uploads: mcpUploads(settings, media, token.grantId),
       blogOrigin: blogOrigin(event),
       defaultColor: appConfig.defaultColor,
       adminUrl: settings.issuer

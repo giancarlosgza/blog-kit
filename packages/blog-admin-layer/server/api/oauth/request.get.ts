@@ -16,7 +16,7 @@ export default defineEventHandler(async (event): Promise<IOAuthRequestInfo> => {
   try {
     const params = getQuery(event) as IAuthorizeParams
     const client = await resolveOAuthClient(params.client_id, settings)
-    return describeAuthorizeRequest(validateAuthorizeRequest(params, client, settings.resource))
+    return describeAuthorizeRequest(validateAuthorizeRequest(params, client, settings.resource, settings.scopes))
   } catch (error) {
     if (error instanceof OAuthError)
       throw createError({ statusCode: 400, statusMessage: error.message, data: error.toJSON() })

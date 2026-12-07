@@ -67,5 +67,6 @@ export const POST_EVENT_LABELS: Record<PostEventType, string> = {
   approved: 'approved',
   scheduled: 'scheduled the post',
   published: 'published the post',
-  unpublished: 'unpublished the post'
+  unpublished: 'unpublished the post',
+  image_added: 'added an image'
 }

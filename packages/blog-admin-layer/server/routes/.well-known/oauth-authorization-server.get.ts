@@ -4,5 +4,5 @@ import { authorizationServerMetadata } from '#admin/server/oauth/metadata'
 export default defineEventHandler((event) => {
   const settings = requireMcp(event)
   setResponseHeader(event, 'Cache-Control', 'public, max-age=300')
-  return authorizationServerMetadata(settings)
+  return authorizationServerMetadata(settings, settings.scopes)
 })

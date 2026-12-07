@@ -7,5 +7,5 @@ import { protectedResourceMetadata } from '#admin/server/oauth/metadata'
 export default defineEventHandler((event) => {
   const settings = requireMcp(event)
   setResponseHeader(event, 'Cache-Control', 'public, max-age=300')
-  return protectedResourceMetadata(settings, useAppConfig().admin.name)
+  return protectedResourceMetadata(settings, useAppConfig().admin.name, settings.scopes)
 })

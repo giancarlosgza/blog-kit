@@ -29,7 +29,7 @@ const usage = {
 }
 
 function contextWith(media = createFakeMedia(files, usage).media): IMcpToolContext {
-  return { widgets: {}, media, blogOrigin: 'https://blog.example.com', defaultColor: '#6366f1', adminUrl: 'https://admin.example.com' }
+  return { widgets: {}, media, uploads: null, blogOrigin: 'https://blog.example.com', defaultColor: '#6366f1', adminUrl: 'https://admin.example.com' }
 }
 
 async function expectRefusal(promise: Promise<unknown>, pattern: RegExp) {
