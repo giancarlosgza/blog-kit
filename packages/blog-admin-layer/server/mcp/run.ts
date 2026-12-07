@@ -1,9 +1,12 @@
 import { McpToolError } from './tools'
 
+/** The content blocks the tools return: JSON as text, and images for `get_media`. */
+export type McpContent = { type: 'text', text: string } | { type: 'image', data: string, mimeType: string }
+
 /** A tool result in the shape the MCP SDK expects (its result type is open-ended). */
 export interface IMcpToolResult {
   [key: string]: unknown
-  content: { type: 'text', text: string }[]
+  content: McpContent[]
   isError?: boolean
 }
 
@@ -30,17 +33,22 @@ export function toolErrorMessage(error: unknown): string | null {
   return null
 }
 
-/** Runs one tool call: JSON result on success, a readable `isError` result on failure, and an audit line either way. */
-export async function runTool(
+/**
+ * Runs one tool call: JSON result on success (or the blocks `render` makes of it), a readable
+ * `isError` result on failure, and an audit line either way. The audit line never holds the result.
+ */
+export async function runTool<T>(
   entry: Pick<IMcpAuditEntry, 'tool' | 'uid' | 'grantId'>,
-  task: () => unknown,
-  audit: (entry: IMcpAuditEntry) => void
+  task: () => T | Promise<T>,
+  audit: (entry: IMcpAuditEntry) => void,
+  render?: (result: T) => McpContent[]
 ): Promise<IMcpToolResult> {
   try {
     const result = await task()
+    const content = render ? render(result) : [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }]
     const slug = (result as { slug?: unknown } | null)?.slug
     audit({ ...entry, ok: true, ...(typeof slug === 'string' ? { slug } : {}) })
-    return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
+    return { content }
   } catch (error) {
     const message = toolErrorMessage(error)
     audit({ ...entry, ok: false, error: message ?? String((error as Error)?.message ?? error) })

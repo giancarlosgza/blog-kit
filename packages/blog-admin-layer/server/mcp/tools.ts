@@ -1,10 +1,13 @@
 import type { IPost, IPostActor, PostStatus, WidgetDescriptor } from '@giancarlosgza/blog-core'
 import type { Firestore } from 'firebase-admin/firestore'
+import type { Buffer } from 'node:buffer'
+import type { IMediaFile, MediaUsageMap } from '#admin/shared/models/media'
 import type { OAuthScope } from '#admin/shared/models/oauth'
 import { SEO_DESCRIPTION_MAX, SEO_TITLE_MAX, toDateMs, toSlug } from '@giancarlosgza/blog-core'
 import { sanitizePostHtmlWithPolicy } from '@giancarlosgza/blog-core/sanitize'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { addPostEvent, submitPostForReview } from '#admin/server/utils/postWorkflow'
+import { agentMediaPath } from '#admin/shared/utils/media'
 import { isPostStatus, resolvePostStatus, REVIEW_NOTE_MAX } from '#admin/shared/utils/post-status'
 import { normalizeWidgetProps } from '#admin/shared/utils/widget-props'
 
@@ -29,11 +32,23 @@ export interface IMcpCaller {
   actor: IPostActor
 }
 
+/** Read-only access to the media library, injected so the tools run without Storage in tests. */
+export interface IMcpMedia {
+  bucket: string
+  /** Every file in the media folders (all of them; the tools narrow it to the agent folders). */
+  list: () => Promise<IMediaFile[]>
+  usage: () => Promise<MediaUsageMap>
+  /** The object's bytes; refuses (`McpToolError`) an object larger than `maxBytes` before downloading it. */
+  read: (path: string, maxBytes: number) => Promise<{ data: Buffer, contentType: string | null }>
+}
+
 export interface IMcpToolContext {
   /** The site's widgets (`admin.widgets` in the app config). */
   widgets: Record<string, WidgetDescriptor>
-  /** URL prefixes an `<img src>` may start with (the media bucket and the blog itself). */
-  imagePrefixes: string[]
+  /** The media library; null when no Storage bucket is configured. */
+  media: IMcpMedia | null
+  /** The public blog's origin, whose own images a body may also use; null when not configured. */
+  blogOrigin: string | null
   /** Accent color for new posts when the agent gives none. */
   defaultColor: string
   /** The admin's origin, for links back to the editor. */
@@ -47,6 +62,8 @@ export const MCP_TOOL_SCOPES = {
   list_tags: 'posts:read',
   list_series: 'posts:read',
   list_widgets: 'posts:read',
+  list_media: 'posts:read',
+  get_media: 'posts:read',
   create_draft: 'posts:write',
   update_draft: 'posts:write',
   submit_for_review: 'posts:write'
@@ -63,6 +80,12 @@ export const MCP_LIMITS = {
   /** Characters of HTML returned by `get_post` before truncating. */
   bodyRead: 120_000,
   tags: 8,
+  /** Characters of an image URL an agent sends. */
+  url: 2048,
+  /** Characters of cover alt text, as in the editor's SEO card. */
+  imageAlt: 160,
+  /** Bytes of one image returned by `get_media`. */
+  mediaRead: 1024 * 1024,
   pageSize: 50,
   /** Posts read to build a `list_posts` page; blogs beyond this need a real paged query. */
   scan: 1000
@@ -164,6 +187,42 @@ async function readSeries(db: Firestore, slugValue: unknown, orderValue: unknown
   return { seriesSlug, seriesOrder: orderValue }
 }
 
+/** Files an agent may see and use: the agent folders, and only files with a download URL to store. */
+export async function agentMediaFiles(media: IMcpMedia): Promise<(IMediaFile & { url: string })[]> {
+  const files = await media.list()
+  return files.filter((file): file is IMediaFile & { url: string } => !!file.url && agentMediaPath(file.url, media.bucket) === file.path)
+}
+
+/**
+ * Resolves an image URL an agent sent for a draft field to a file in the media library. The
+ * listing's own URL is what gets stored, so a stale or hand-edited token never reaches a post.
+ */
+export async function resolveAgentImage(context: IMcpToolContext, url: string, label: string): Promise<{ url: string, path: string }> {
+  if (!context.media)
+    throw new McpToolError(`${label} cannot be set: this blog has no media library configured.`)
+  const path = agentMediaPath(url, context.media.bucket)
+  if (!path)
+    throw new McpToolError(`${label} must be the url of an image in this blog's media library (covers, posts or seo folders). Call list_media and copy a url from it.`)
+  const file = (await agentMediaFiles(context.media)).find(candidate => candidate.path === path)
+  if (!file)
+    throw new McpToolError(`${label} points at ${path}, which is not in the media library. Call list_media for the files that exist.`)
+  if (!file.contentType?.startsWith('image/'))
+    throw new McpToolError(`${label} points at ${path}, which is not an image. Call list_media and pick an image.`)
+  return { url: file.url, path }
+}
+
+/** Cover fields to write: `imageURL`, `imagePath` and `imageAlt`. `coverAlt` is required with `coverUrl`. */
+async function readCover(input: { coverUrl?: unknown, coverAlt?: unknown }, context: IMcpToolContext) {
+  const url = optionalText(input.coverUrl, 'coverUrl', MCP_LIMITS.url)
+  const alt = optionalText(input.coverAlt, 'coverAlt', MCP_LIMITS.imageAlt)
+  if (!url)
+    return { url, alt }
+  if (!alt)
+    throw new McpToolError('coverAlt is required with coverUrl: describe what the image shows for readers who cannot see it.')
+  const image = await resolveAgentImage(context, url, 'coverUrl')
+  return { url, alt, fields: { imageURL: image.url, imagePath: image.path, imageAlt: alt } }
+}
+
 /**
  * Cleans an agent's HTML: the publish sanitizer, plus images limited to the site's own media and
  * widget placeholders checked against the site's descriptors. What was removed comes back as
@@ -176,7 +235,7 @@ export function prepareAgentBody(html: unknown, context: IMcpToolContext): { con
     throw new McpToolError(`body is too long (${html.length} characters, the limit is ${MCP_LIMITS.body}).`)
 
   const report = sanitizePostHtmlWithPolicy(html, {
-    allowImage: src => context.imagePrefixes.some(prefix => src.startsWith(prefix)),
+    allowImage: src => agentMediaPath(src, context.media?.bucket) !== null || (!!context.blogOrigin && src.startsWith(`${context.blogOrigin}/`)),
     resolveWidget: (key, props) => {
       const descriptor = Object.hasOwn(context.widgets, key) ? context.widgets[key] : undefined
       if (!descriptor)
@@ -197,7 +256,7 @@ export function prepareAgentBody(html: unknown, context: IMcpToolContext): { con
 
   const warnings: string[] = []
   if (report.droppedImages.length)
-    warnings.push(`Removed ${report.droppedImages.length} image(s) that are not hosted in this blog's media library; a person can add images in the editor.`)
+    warnings.push(`Removed ${report.droppedImages.length} image(s) that are not in this blog's media library (covers, posts or seo folders); call list_media for the URLs you can use.`)
   if (report.droppedWidgets.length)
     warnings.push(`Removed unknown widget(s): ${[...new Set(report.droppedWidgets)].join(', ')}. Call list_widgets for the valid keys.`)
   return { contents: report.html, warnings }
@@ -275,6 +334,7 @@ export async function getPost(db: Firestore, input: { slug?: unknown, version?: 
     color: post.color ?? null,
     imageURL: post.imageURL ?? null,
     imageAlt: post.imageAlt ?? null,
+    ogImageURL: post.ogImageURL ?? null,
     bodySource: source,
     body: body.slice(0, MCP_LIMITS.bodyRead),
     bodyTruncated: body.length > MCP_LIMITS.bodyRead,
@@ -330,6 +390,11 @@ export interface ICreateDraftInput {
   seoTitle?: unknown
   seoDescription?: unknown
   color?: unknown
+  /** A media library URL from `list_media`; needs `coverAlt`. */
+  coverUrl?: unknown
+  coverAlt?: unknown
+  /** A media library URL used when the post is shared; the cover is used without one. */
+  ogImageUrl?: unknown
 }
 
 export async function createDraft(db: Firestore, caller: IMcpCaller, input: ICreateDraftInput, context: IMcpToolContext) {
@@ -342,6 +407,11 @@ export async function createDraft(db: Firestore, caller: IMcpCaller, input: ICre
   const { contents, warnings } = prepareAgentBody(input.body, context)
   const tags = (await readTags(db, input.tags)) ?? []
   const series = await readSeries(db, input.seriesSlug, input.seriesOrder)
+  const cover = await readCover(input, context)
+  if (cover.alt && !cover.fields)
+    throw new McpToolError('coverAlt needs a coverUrl.')
+  const ogImageUrl = optionalText(input.ogImageUrl, 'ogImageUrl', MCP_LIMITS.url)
+  const ogImage = ogImageUrl ? await resolveAgentImage(context, ogImageUrl, 'ogImageUrl') : null
 
   // Byline from the caller's author profile when there is one, else their staff name
   const author = (await db.collection('authors').doc(caller.uid).get()).data()
@@ -365,6 +435,8 @@ export async function createDraft(db: Firestore, caller: IMcpCaller, input: ICre
       ...series,
       ...(seoTitle ? { seoTitle } : {}),
       ...(seoDescription ? { seoDescription } : {}),
+      ...cover.fields,
+      ...(ogImage ? { ogImageURL: ogImage.url } : {}),
       authorUuid: caller.uid,
       authorName,
       ...(typeof author?.photoURL === 'string' && author.photoURL ? { authorPhotoURL: author.photoURL } : {}),
@@ -421,10 +493,28 @@ export async function updateDraft(db: Firestore, caller: IMcpCaller, input: IUpd
   } else if (input.seriesOrder !== undefined) {
     throw new McpToolError('seriesOrder needs a seriesSlug.')
   }
+  const cover = await readCover(input, context)
+  let altOnly = false
+  if (cover.fields) {
+    Object.assign(patch, cover.fields)
+  } else if (cover.url === '') {
+    if (cover.alt)
+      throw new McpToolError('coverAlt cannot be set while removing the cover (coverUrl "").')
+    Object.assign(patch, { imageURL: FieldValue.delete(), imagePath: FieldValue.delete(), imageAlt: FieldValue.delete() })
+  } else if (cover.alt !== undefined) {
+    if (!cover.alt)
+      throw new McpToolError('coverAlt cannot be empty while the post has a cover; to remove the cover send coverUrl "".')
+    // Only for a post that has a cover, checked in the transaction
+    patch.imageAlt = cover.alt
+    altOnly = true
+  }
+  const ogImageUrl = optionalText(input.ogImageUrl, 'ogImageUrl', MCP_LIMITS.url)
+  if (ogImageUrl !== undefined)
+    patch.ogImageURL = ogImageUrl ? (await resolveAgentImage(context, ogImageUrl, 'ogImageUrl')).url : FieldValue.delete()
   const body = input.body === undefined ? null : prepareAgentBody(input.body, context)
 
   if (!Object.keys(patch).length && !body)
-    throw new McpToolError('Nothing to update: send at least one of title, shortText, body, tags, seriesSlug, seoTitle, seoDescription, color.')
+    throw new McpToolError('Nothing to update: send at least one of title, shortText, body, tags, seriesSlug, seoTitle, seoDescription, color, coverUrl, coverAlt, ogImageUrl.')
 
   const ref = db.collection('posts').doc(slug)
   const draftRef = db.collection('postDrafts').doc(slug)
@@ -435,6 +525,8 @@ export async function updateDraft(db: Firestore, caller: IMcpCaller, input: IUpd
       throw new McpToolError(`No post with the slug "${slug}".`)
     const post = postSnap.data() as IPost
     assertAgentCanEdit(post, caller, 'update this post')
+    if (altOnly && !post.imageURL)
+      throw new McpToolError('coverAlt needs a cover: this post has none yet, so send coverUrl with it.')
 
     const revision = revisionOf(post, draftSnap.exists ? draftSnap.data() : undefined)
     if (revision !== input.ifUpdatedAt)

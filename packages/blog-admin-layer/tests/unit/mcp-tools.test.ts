@@ -19,6 +19,7 @@ import {
   updateDraft
 } from '#admin/server/mcp/tools'
 import { createFakeFirestore } from './helpers/fakeFirestore'
+import { createFakeMedia, mediaFile, mediaUrl } from './helpers/fakeMedia'
 
 // The shared workflow code throws h3 errors through Nitro's auto-imported `createError`
 vi.stubGlobal('createError', (options: { statusCode: number, statusMessage: string }) => Object.assign(new Error(options.statusMessage), options))
@@ -33,9 +34,19 @@ const palette: WidgetDescriptor = {
   }
 }
 
+const COVER = 'covers/color-theory/cover.webp'
+const OG = 'seo/color-theory/og.png'
+
 const context: IMcpToolContext = {
   widgets: { palette },
-  imagePrefixes: ['https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/', 'https://blog.example.com/'],
+  media: createFakeMedia([
+    mediaFile(COVER),
+    mediaFile(OG, { contentType: 'image/png' }),
+    mediaFile('posts/color-theory/wheel.png', { contentType: 'image/png' }),
+    mediaFile('posts/misc/notes.pdf', { contentType: 'application/pdf' }),
+    mediaFile('authors/user-1/me.webp')
+  ]).media,
+  blogOrigin: 'https://blog.example.com',
   defaultColor: '#6366f1',
   adminUrl: 'https://admin.example.com'
 }
@@ -82,14 +93,19 @@ describe('tool scopes', () => {
       list_tags: 'posts:read',
       list_series: 'posts:read',
       list_widgets: 'posts:read',
+      list_media: 'posts:read',
+      get_media: 'posts:read',
       create_draft: 'posts:write',
       update_draft: 'posts:write',
       submit_for_review: 'posts:write'
     })
   })
 
-  it('has no tool that publishes, schedules, deletes or touches settings, users or media', () => {
-    expect(Object.keys(MCP_TOOL_SCOPES).filter(name => /publish|schedule|delete|setting|user|media|admin/.test(name))).toEqual([])
+  it('has ten tools, none that publishes, schedules, deletes, uploads or touches settings or users', () => {
+    expect(Object.keys(MCP_TOOL_SCOPES)).toHaveLength(10)
+    expect(Object.keys(MCP_TOOL_SCOPES).filter(name => /publish|schedule|delete|upload|remove|rename|move|setting|user|admin/.test(name))).toEqual([])
+    // The media tools only read
+    expect(Object.keys(MCP_TOOL_SCOPES).filter(name => name.includes('media'))).toEqual(['list_media', 'get_media'])
   })
 })
 
@@ -168,13 +184,32 @@ describe('prepareAgentBody', () => {
     expect(warnings).toEqual([])
   })
 
-  it('keeps only images from the media library or the blog', () => {
-    const { contents, warnings } = prepareAgentBody('<p>A</p><img src="https://evil.dev/pixel.gif"><img src="https://blog.example.com/a.png" alt="A"><img src="https://firebasestorage.googleapis.com/v0/b/other.appspot.com/o/x.png">', context)
+  it('keeps only images from the media folders or the blog', () => {
+    const kept = mediaUrl('posts/color-theory/wheel.png')
+    const html = [
+      '<p>A</p>',
+      '<img src="https://evil.dev/pixel.gif">',
+      '<img src="https://blog.example.com/a.png" alt="A">',
+      `<img src="${kept}" alt="Wheel">`,
+      `<img src="${mediaUrl('posts/x.png', 'other.appspot.com')}">`,
+      `<img src="${mediaUrl('authors/user-1/me.webp')}">`,
+      `<img src="${mediaUrl('logos/logo.svg')}">`,
+      '<img src="https://blog.example.com.evil.dev/a.png">'
+    ].join('')
+    const { contents, warnings } = prepareAgentBody(html, context)
     expect(contents).toContain('https://blog.example.com/a.png')
+    expect(contents).toContain(kept.replace(/&/g, '&amp;'))
     expect(contents).not.toContain('evil.dev')
     expect(contents).not.toContain('other.appspot.com')
-    expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toMatch(/Removed 2 image/)
+    expect(contents).not.toContain('authors')
+    expect(contents).not.toContain('logos')
+    expect(warnings).toEqual([expect.stringMatching(/Removed 5 image.*list_media/)])
+  })
+
+  it('keeps no storage images without a media library, and no blog images without a blog URL', () => {
+    const html = `<p>A</p><img src="${mediaUrl('posts/color-theory/wheel.png')}"><img src="https://blog.example.com/a.png">`
+    expect(prepareAgentBody(html, { ...context, media: null }).warnings).toEqual([expect.stringMatching(/Removed 1 image/)])
+    expect(prepareAgentBody(html, { ...context, blogOrigin: null }).warnings).toEqual([expect.stringMatching(/Removed 1 image/)])
   })
 
   it('normalizes known widgets and drops unknown ones', () => {
@@ -273,6 +308,41 @@ describe('create_draft', () => {
     expect([...fake.store.keys()].filter(path => path.startsWith('posts/color-theory'))).toEqual([])
   })
 
+  it('sets the cover and the social image from the media library', async () => {
+    // The agent may send another URL form for the same object; the listing's URL is what is stored
+    const result = await createDraft(fake.db, caller, { ...input, coverUrl: `https://storage.googleapis.com/demo.appspot.com/${COVER}`, coverAlt: ' A color wheel on a desk ', ogImageUrl: mediaUrl(OG) }, context)
+    expect(result.warnings).toEqual([])
+    expect(fake.store.get('posts/color-theory-101')).toMatchObject({
+      imageURL: mediaUrl(COVER),
+      imagePath: COVER,
+      imageAlt: 'A color wheel on a desk',
+      ogImageURL: mediaUrl(OG)
+    })
+    expect(await getPost(fake.db, { slug: 'color-theory-101' })).toMatchObject({ imageURL: mediaUrl(COVER), imageAlt: 'A color wheel on a desk', ogImageURL: mediaUrl(OG) })
+  })
+
+  it('allows one cover on several posts', async () => {
+    await createDraft(fake.db, caller, { ...input, coverUrl: mediaUrl(COVER), coverAlt: 'A wheel' }, context)
+    await createDraft(fake.db, caller, { ...input, slug: 'second', coverUrl: mediaUrl(COVER), coverAlt: 'A wheel' }, context)
+    expect(fake.store.get('posts/second')).toMatchObject({ imagePath: COVER })
+  })
+
+  it('refuses images from elsewhere, and writes nothing', async () => {
+    const attempt = (overrides: Record<string, unknown>) => createDraft(fake.db, caller, { ...input, ...overrides }, context)
+    await expectRefusal(attempt({ coverUrl: mediaUrl(COVER) }), /coverAlt is required/)
+    await expectRefusal(attempt({ coverUrl: mediaUrl(COVER), coverAlt: 'x'.repeat(MCP_LIMITS.imageAlt + 1) }), /coverAlt must be 160 characters/)
+    await expectRefusal(attempt({ coverAlt: 'Orphan alt' }), /coverAlt needs a coverUrl/)
+    await expectRefusal(attempt({ coverUrl: 'https://images.unsplash.com/photo-1', coverAlt: 'A' }), /coverUrl must be the url of an image in this blog's media library.*list_media/)
+    await expectRefusal(attempt({ coverUrl: mediaUrl(COVER, 'other.appspot.com'), coverAlt: 'A' }), /coverUrl must be/)
+    await expectRefusal(attempt({ coverUrl: COVER, coverAlt: 'A' }), /coverUrl must be/)
+    await expectRefusal(attempt({ coverUrl: mediaUrl('authors/user-1/me.webp'), coverAlt: 'A' }), /coverUrl must be/)
+    await expectRefusal(attempt({ coverUrl: mediaUrl('covers/missing.webp'), coverAlt: 'A' }), /not in the media library.*list_media/)
+    await expectRefusal(attempt({ coverUrl: mediaUrl('posts/misc/notes.pdf'), coverAlt: 'A' }), /not an image/)
+    await expectRefusal(attempt({ ogImageUrl: 'https://evil.dev/og.png' }), /ogImageUrl must be/)
+    await expectRefusal(createDraft(fake.db, caller, { ...input, coverUrl: mediaUrl(COVER), coverAlt: 'A' }, { ...context, media: null }), /no media library/)
+    expect([...fake.store.keys()].filter(path => path.startsWith('posts/color-theory') || path.startsWith('postDrafts/color-theory'))).toEqual([])
+  })
+
   it('ignores fields that are not part of the contract', async () => {
     await createDraft(fake.db, caller, { ...input, isPublished: true, status: 'published', publishAt: 1, authorUuid: 'user-2' } as never, context)
     expect(fake.store.get('posts/color-theory-101')).toMatchObject({ isPublished: false, status: 'draft', authorUuid: 'user-1' })
@@ -298,6 +368,42 @@ describe('update_draft', () => {
     expect(post).not.toHaveProperty('shortText')
     expect(post).not.toHaveProperty('seriesSlug')
     expect(post).not.toHaveProperty('seriesOrder')
+  })
+
+  it('sets, changes the alt of, and clears the cover and the social image', async () => {
+    const result = await updateDraft(fake.db, caller, { slug: 'my-draft', ifUpdatedAt: REVISION, coverUrl: mediaUrl(COVER), coverAlt: 'A wheel', ogImageUrl: mediaUrl(OG) }, context)
+    expect(fake.store.get('posts/my-draft')).toMatchObject({ imageURL: mediaUrl(COVER), imagePath: COVER, imageAlt: 'A wheel', ogImageURL: mediaUrl(OG) })
+
+    const second = await updateDraft(fake.db, caller, { slug: 'my-draft', ifUpdatedAt: result.revision, coverAlt: 'A color wheel' }, context)
+    expect(fake.store.get('posts/my-draft')).toMatchObject({ imageURL: mediaUrl(COVER), imageAlt: 'A color wheel' })
+
+    await updateDraft(fake.db, caller, { slug: 'my-draft', ifUpdatedAt: second.revision, coverUrl: '', ogImageUrl: '' }, context)
+    const post = fake.store.get('posts/my-draft')!
+    for (const field of ['imageURL', 'imagePath', 'imageAlt', 'ogImageURL'])
+      expect(post).not.toHaveProperty(field)
+  })
+
+  it('refuses alt text without a cover and images from elsewhere, and writes nothing', async () => {
+    const attempt = (overrides: Record<string, unknown>) => updateDraft(fake.db, caller, { slug: 'my-draft', ifUpdatedAt: REVISION, ...overrides }, context)
+    await expectRefusal(attempt({ coverAlt: 'A wheel' }), /this post has none yet/)
+    await expectRefusal(attempt({ coverAlt: '' }), /coverAlt cannot be empty/)
+    await expectRefusal(attempt({ coverUrl: mediaUrl(COVER) }), /coverAlt is required/)
+    await expectRefusal(attempt({ coverUrl: '', coverAlt: 'A' }), /while removing the cover/)
+    await expectRefusal(attempt({ title: 'Changed', coverUrl: 'https://evil.dev/a.png', coverAlt: 'A' }), /coverUrl must be/)
+    await expectRefusal(attempt({ title: 'Changed', ogImageUrl: mediaUrl(OG, 'other.appspot.com') }), /ogImageUrl must be/)
+    await expectRefusal(attempt({ title: 'Changed', ogImageUrl: mediaUrl('logos/logo.svg') }), /ogImageUrl must be/)
+    expect(fake.store.get('posts/my-draft')).toMatchObject({ title: 'Mine' })
+    expect(fake.store.get('posts/my-draft')).not.toHaveProperty('imageURL')
+    expect(fake.store.get('posts/my-draft')).not.toHaveProperty('imageAlt')
+  })
+
+  it('still refuses live posts and other authors when only an image changes', async () => {
+    const attempt = (slug: string) => updateDraft(fake.db, caller, { slug, ifUpdatedAt: 1, coverUrl: mediaUrl(COVER), coverAlt: 'A wheel', ogImageUrl: mediaUrl(OG) }, context)
+    await expectRefusal(attempt('live-post'), /is live/)
+    await expectRefusal(attempt('live-changes'), /is live/)
+    await expectRefusal(attempt('their-draft'), /another author/)
+    expect(fake.store.get('posts/live-post')).not.toHaveProperty('imageURL')
+    expect(fake.store.get('posts/live-changes')).not.toHaveProperty('ogImageURL')
   })
 
   it('fails when the post changed since it was read', async () => {

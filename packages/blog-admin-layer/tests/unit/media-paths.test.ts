@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  agentMediaPath,
   buildDownloadUrl,
   formatBytes,
   isMediaFolder,
@@ -97,6 +98,43 @@ describe('storagePathFromRef', () => {
     expect(storagePathFromRef(downloadUrl('private/a.png'), BUCKET)).toBeNull()
     expect(storagePathFromRef(downloadUrl('covers/../private/a.png'), BUCKET)).toBeNull()
     expect(storagePathFromRef('data:image/png;base64,AAAA')).toBeNull()
+  })
+})
+
+describe('agentMediaPath', () => {
+  it('accepts https URLs into covers, posts and seo on this bucket', () => {
+    for (const path of ['covers/my-post/cover-1.webp', 'posts/my-post/a b.png', 'seo/my-post/og.png'])
+      expect(agentMediaPath(downloadUrl(path), BUCKET)).toBe(path)
+    expect(agentMediaPath(`https://storage.googleapis.com/${BUCKET}/covers/a/b.webp`, BUCKET)).toBe('covers/a/b.webp')
+    expect(agentMediaPath(`https://${BUCKET}.storage.googleapis.com/posts/a/b.webp`, BUCKET)).toBe('posts/a/b.webp')
+  })
+
+  it('refuses author photos, the logo and unknown folders', () => {
+    expect(agentMediaPath(downloadUrl('authors/uid/me.webp'), BUCKET)).toBeNull()
+    expect(agentMediaPath(downloadUrl('logos/logo.svg'), BUCKET)).toBeNull()
+    expect(agentMediaPath(downloadUrl('private/a.png'), BUCKET)).toBeNull()
+  })
+
+  it('refuses another bucket, bare paths, gs:// and plain http', () => {
+    expect(agentMediaPath(downloadUrl('covers/a/b.webp', 'other-bucket'), BUCKET)).toBeNull()
+    expect(agentMediaPath('https://storage.googleapis.com/other-bucket/covers/a/b.webp', BUCKET)).toBeNull()
+    expect(agentMediaPath('covers/a/b.webp', BUCKET)).toBeNull()
+    expect(agentMediaPath(`gs://${BUCKET}/covers/a/b.webp`, BUCKET)).toBeNull()
+    expect(agentMediaPath(downloadUrl('covers/a/b.webp').replace('https://', 'http://'), BUCKET)).toBeNull()
+  })
+
+  it('refuses dot segments and other hosts serving the same path shape', () => {
+    expect(agentMediaPath(downloadUrl('covers/../authors/uid/me.webp'), BUCKET)).toBeNull()
+    expect(agentMediaPath(downloadUrl('covers/./a.png'), BUCKET)).toBeNull()
+    expect(agentMediaPath(downloadUrl('covers/a/b.webp').replace('firebasestorage.googleapis.com', 'evil.example.com'), BUCKET)).toBeNull()
+    expect(agentMediaPath(downloadUrl('covers/a/b.webp').replace('firebasestorage.googleapis.com', '127.0.0.1:9199'), BUCKET)).toBeNull()
+    expect(agentMediaPath('https://blog.example.com/covers/a/b.webp', BUCKET)).toBeNull()
+  })
+
+  it('refuses junk and a missing bucket', () => {
+    expect(agentMediaPath(undefined, BUCKET)).toBeNull()
+    expect(agentMediaPath('https://', BUCKET)).toBeNull()
+    expect(agentMediaPath(downloadUrl('covers/a/b.webp'), null)).toBeNull()
   })
 })
 

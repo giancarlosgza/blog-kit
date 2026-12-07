@@ -75,7 +75,9 @@ const limiters = {
   /** Failed bearer tokens, per IP. */
   auth: createRateLimiter(30, MINUTE),
   /** Drafts created, per grant and day. */
-  drafts: createRateLimiter(20, 24 * 60 * MINUTE)
+  drafts: createRateLimiter(20, 24 * 60 * MINUTE),
+  /** Images shown by `get_media`, per grant and hour: each one downloads up to 1 MB from Storage. */
+  media: createRateLimiter(60, 60 * MINUTE)
 }
 
 export type McpLimit = keyof typeof limiters
