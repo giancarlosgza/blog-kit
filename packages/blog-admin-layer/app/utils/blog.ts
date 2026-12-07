@@ -45,3 +45,17 @@ export function postSeoPayload(form: Pick<IPostEditorForm, 'seoTitle' | 'seoDesc
     removed.push('noindex')
   return { fields, removed }
 }
+
+/**
+ * Cover fields to delete on save. The editor writes only `imageURL`, so a legacy `imagePath`
+ * (the Storage path the MCP tools also store) would keep pointing at the old file once the cover
+ * is replaced or removed, and the media library would still count it as this post's cover.
+ * Drops `imagePath` when the saved `imageURL` differs from the loaded one or is empty; keeps it
+ * while the cover is unchanged.
+ */
+export function postCoverRemovals(loaded: Pick<IPost, 'imageURL' | 'imagePath'> | null | undefined, imageURL: string): (keyof IPost)[] {
+  if (!loaded?.imagePath)
+    return []
+  const changed = !imageURL.trim() || imageURL !== (loaded.imageURL ?? '')
+  return changed ? ['imagePath'] : []
+}

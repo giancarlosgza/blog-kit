@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAbsoluteHttpUrl, postSeoFormFields, postSeoPayload } from '#admin/app/utils/blog'
+import { isAbsoluteHttpUrl, postCoverRemovals, postSeoFormFields, postSeoPayload } from '#admin/app/utils/blog'
 
 describe('isAbsoluteHttpUrl', () => {
   it('accepts absolute http(s) URLs', () => {
@@ -50,5 +50,32 @@ describe('postSeoPayload', () => {
       fields: {},
       removed: ['seoTitle', 'seoDescription', 'ogImageURL', 'canonicalURL', 'noindex']
     })
+  })
+})
+
+describe('postCoverRemovals', () => {
+  const loaded = { imageURL: 'https://cdn.example.com/covers/a.jpg', imagePath: 'covers/a.jpg' }
+
+  it('keeps imagePath while the cover is unchanged', () => {
+    expect(postCoverRemovals(loaded, loaded.imageURL)).toEqual([])
+  })
+
+  it('drops imagePath when the cover is replaced', () => {
+    expect(postCoverRemovals(loaded, 'https://cdn.example.com/covers/b.jpg')).toEqual(['imagePath'])
+  })
+
+  it('drops imagePath when the cover is removed', () => {
+    expect(postCoverRemovals(loaded, '')).toEqual(['imagePath'])
+    expect(postCoverRemovals(loaded, '  ')).toEqual(['imagePath'])
+  })
+
+  it('drops a legacy imagePath that has no imageURL', () => {
+    expect(postCoverRemovals({ imagePath: 'covers/a.jpg' }, '')).toEqual(['imagePath'])
+  })
+
+  it('removes nothing when the post has no imagePath', () => {
+    expect(postCoverRemovals({ imageURL: loaded.imageURL }, '')).toEqual([])
+    expect(postCoverRemovals({ imageURL: loaded.imageURL }, 'https://cdn.example.com/covers/b.jpg')).toEqual([])
+    expect(postCoverRemovals(null, '')).toEqual([])
   })
 })

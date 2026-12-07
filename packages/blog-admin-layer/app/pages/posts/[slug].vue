@@ -212,7 +212,7 @@ async function persistDraft() {
     ...seo.fields,
     ...series.fields,
     ...featured.fields
-  }, [...seo.removed, ...series.removed, ...featured.removed])
+  }, [...postCoverRemovals(meta.value, form.value.imageURL), ...seo.removed, ...series.removed, ...featured.removed])
   await saveDraft(body.value)
   if (form.value.isNewSeries) {
     Object.assign(form.value, { isNewSeries: false, seriesSlug: series.fields.seriesSlug ?? '', newSeriesName: '', newSeriesDescription: '' })
