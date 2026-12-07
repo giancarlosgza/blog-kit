@@ -54,24 +54,15 @@ function missingScopes(rawBody: string, granted: OAuthScope[]): OAuthScope[] {
   return [...new Set(needed)]
 }
 
-/** Images an agent may reference: the project's media bucket and the blog itself. */
-function imagePrefixes(event: H3Event): string[] {
-  const prefixes: string[] = []
-  const bucket = resolveStorageBucket(event)
-  if (bucket) {
-    prefixes.push(
-      `https://firebasestorage.googleapis.com/v0/b/${bucket}/`,
-      `https://storage.googleapis.com/${bucket}/`,
-      `https://${bucket}.storage.googleapis.com/`
-    )
-  }
+/** The public blog's origin, whose own images a body may use besides the media library. */
+function blogOrigin(event: H3Event): string | null {
   const config = useRuntimeConfig(event)
   try {
-    prefixes.push(`${new URL((config.blogUrl as string) || (config.public.blogUrl as string)).origin}/`)
+    return new URL((config.blogUrl as string) || (config.public.blogUrl as string)).origin
   } catch {
-    // No blog URL configured: only the bucket is allowed
+    // No blog URL configured: only the media library is allowed
+    return null
   }
-  return prefixes
 }
 
 function audit(entry: IMcpAuditEntry): void {
@@ -144,11 +135,13 @@ export default defineEventHandler(async (event) => {
     caller: { uid: token.uid, grantId: token.grantId, actor: actorFromAdmin(token.uid, admin) },
     context: {
       widgets: appConfig.widgets ?? {},
-      imagePrefixes: imagePrefixes(event),
+      media: mcpMedia(event),
+      blogOrigin: blogOrigin(event),
       defaultColor: appConfig.defaultColor,
       adminUrl: settings.issuer
     },
     allowDraft: () => withinMcpLimit('drafts', token.grantId),
+    allowMedia: () => withinMcpLimit('media', token.grantId),
     audit,
     name: appConfig.name,
     version: (useRuntimeConfig(event).public.appVersion as string) || '0.0.0'

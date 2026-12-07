@@ -1,9 +1,11 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { Firestore } from 'firebase-admin/firestore'
-import type { IMcpAuditEntry } from './run'
+import type { IMcpAuditEntry, McpContent } from './run'
 import type { IMcpCaller, IMcpToolContext, McpToolName } from './tools'
 import { McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod/v4'
+import { AGENT_MEDIA_FOLDERS } from '#admin/shared/models/media'
+import { getMedia, listMedia } from './media'
 import { runTool } from './run'
 import {
   createDraft,
@@ -24,6 +26,8 @@ export interface IMcpServerDeps {
   context: IMcpToolContext
   /** Counts a new draft against the grant's daily cap; `false` once it is used up. */
   allowDraft: () => boolean
+  /** Counts a `get_media` call against the grant's hourly cap; `false` once it is used up. */
+  allowMedia: () => boolean
   audit: (entry: IMcpAuditEntry) => void
   name: string
   version: string
@@ -40,18 +44,23 @@ const draftFields = {
   seriesOrder: z.number().int().min(1).optional().describe('Part number within the series, from 1'),
   seoTitle: z.string().optional().describe('Search title override, 60 characters or fewer'),
   seoDescription: z.string().optional().describe('Meta description override, 160 characters or fewer'),
-  color: z.string().optional().describe('Accent color as hex, e.g. #6366f1')
+  color: z.string().optional().describe('Accent color as hex, e.g. #6366f1'),
+  coverUrl: z.string().optional().describe('Cover image: the url of an image from list_media (look at it with get_media first). Needs coverAlt'),
+  coverAlt: z.string().max(MCP_LIMITS.imageAlt).optional().describe('Alt text for the cover: what the image shows, in one sentence, for readers who cannot see it. Not the post title or "cover image"'),
+  ogImageUrl: z.string().optional().describe('Image for social shares: the url of an image from list_media. Without it the cover is used')
 }
-const bodyField = z.string().describe('The article as HTML: p, h2, h3, ul, ol, blockquote, pre > code, a, table, and widget placeholders from list_widgets. Scripts, styles and images from other sites are removed')
+const bodyField = z.string().describe('The article as HTML: p, h2, h3, ul, ol, blockquote, pre > code, a, table, img with a src from list_media and real alt text, and widget placeholders from list_widgets. Scripts, styles and images from anywhere else are removed')
 
 /**
- * The MCP server for one request, bound to the authenticated caller. Only drafting tools are
- * registered: there is no tool for publishing, scheduling, deleting, settings, users or media.
+ * The MCP server for one request, bound to the authenticated caller. Only drafting tools and
+ * read-only media tools are registered: there is no tool for publishing, scheduling, deleting,
+ * settings or users, and none that uploads or changes a file.
  */
 export function buildMcpServer(deps: IMcpServerDeps): McpServer {
   const { db, caller, context } = deps
   const server = new McpServer({ name: deps.name, version: deps.version })
-  const run = (tool: McpToolName, task: () => unknown): Promise<CallToolResult> => runTool({ tool, uid: caller.uid, grantId: caller.grantId }, task, deps.audit)
+  const run = <T>(tool: McpToolName, task: () => T | Promise<T>, render?: (result: T) => McpContent[]): Promise<CallToolResult> =>
+    runTool({ tool, uid: caller.uid, grantId: caller.grantId }, task, deps.audit, render)
 
   server.registerTool('list_posts', {
     title: 'List posts',
@@ -96,9 +105,39 @@ export function buildMcpServer(deps: IMcpServerDeps): McpServer {
     annotations: READ
   }, () => run('list_widgets', () => listWidgets(context)))
 
+  server.registerTool('list_media', {
+    title: 'List media',
+    description: 'List the images already in the blog media library (covers, posts and seo folders), newest first, with their url, size and the posts that use each. These are the only images a draft can use, as coverUrl, ogImageUrl or an img src in the body. File names say little: look at a candidate with get_media before choosing it.',
+    inputSchema: z.object({
+      folder: z.enum(AGENT_MEDIA_FOLDERS).optional().describe('Only this folder: covers (post covers), posts (images inside bodies) or seo (social share images)'),
+      query: z.string().optional().describe('Only files whose name or path contains this text'),
+      unusedOnly: z.boolean().optional().describe('Only files no post uses yet'),
+      limit: z.number().int().min(1).max(MCP_LIMITS.pageSize).optional().describe('Files per page, default 20'),
+      cursor: z.string().optional().describe('nextCursor from the previous page')
+    }),
+    annotations: READ
+  }, input => run('list_media', () => listMedia(context, input)))
+
+  server.registerTool('get_media', {
+    title: 'Look at an image',
+    description: `Show one image from list_media so you can see what it depicts before using it, and write alt text that describes it. JPEG, PNG, WebP and GIF up to ${MCP_LIMITS.mediaRead / 1024} KB (canView in list_media).`,
+    inputSchema: z.object({
+      path: z.string().optional().describe('The path from list_media'),
+      url: z.string().optional().describe('Or the url from list_media')
+    }),
+    annotations: READ
+  }, input => run('get_media', () => {
+    if (!deps.allowMedia())
+      throw new McpToolError('The hourly limit of get_media calls for this connection is used up. Choose from list_media without viewing, or try again later.')
+    return getMedia(context, input)
+  }, ({ file, image }) => [
+    { type: 'text', text: JSON.stringify(file, null, 2) },
+    { type: 'image', data: image.data, mimeType: image.mimeType }
+  ]))
+
   server.registerTool('create_draft', {
     title: 'Create a draft',
-    description: 'Create a new post as a hidden draft for a person to review in the admin. It is never published by this tool. Fails if the slug already exists.',
+    description: 'Create a new post as a hidden draft for a person to review in the admin. It is never published by this tool. Fails if the slug already exists. For a cover, pick an image from list_media, look at it with get_media, and send its url as coverUrl with real alt text as coverAlt.',
     inputSchema: z.object({
       title: z.string().max(MCP_LIMITS.title).describe('Post title'),
       slug: slug.optional().describe('URL slug; generated from the title when omitted. It cannot be changed later'),
@@ -114,7 +153,7 @@ export function buildMcpServer(deps: IMcpServerDeps): McpServer {
 
   server.registerTool('update_draft', {
     title: 'Update a draft',
-    description: 'Change a draft you created (status draft or changes requested, not live). Send only the fields to change; body replaces the whole body. Needs the "revision" from get_post as ifUpdatedAt.',
+    description: 'Change a draft you created (status draft or changes requested, not live). Send only the fields to change; body replaces the whole body, and an empty string clears an optional field (coverUrl "" removes the cover and its alt text). Needs the "revision" from get_post as ifUpdatedAt.',
     inputSchema: z.object({
       slug,
       ifUpdatedAt: z.number().describe('The "revision" from get_post; the update fails if the post changed since'),

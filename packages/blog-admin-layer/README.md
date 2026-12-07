@@ -83,8 +83,8 @@ from `@giancarlosgza/blog-core`; its helpers are auto-imported in app and server
 
 The admin can serve a remote [MCP](https://modelcontextprotocol.io) endpoint so an AI agent, such as
 a Claude scheduled task, reads posts and creates drafts without a browser session. A person still
-reviews and publishes: no tool can publish, schedule, unpublish or delete, change a live post, or
-touch settings, users or media. It is off by default.
+reviews and publishes: no tool can publish, schedule, unpublish or delete, change a live post, touch
+settings or users, or upload, change or delete a file. It is off by default.
 
 Enable it:
 
@@ -105,13 +105,24 @@ Tools:
 | `get_post` | `posts:read` | Metadata and the HTML body (working draft, or the published body), plus a `revision`. |
 | `list_tags`, `list_series` | `posts:read` | The tags and series a draft may use. |
 | `list_widgets` | `posts:read` | The widgets in `admin.widgets`, with their props and an example placeholder. |
-| `create_draft` | `posts:write` | A new hidden draft authored by the approving user. Fails if the slug exists. |
-| `update_draft` | `posts:write` | Changes a draft the user authored while it is `draft` or `changes` and not live. Needs the `revision` from `get_post` as `ifUpdatedAt`, so a person's edits are never overwritten. |
+| `list_media` | `posts:read` | Images in the `covers/`, `posts/` and `seo/` folders of the media library (never `authors/` or `logos/`): URL, size, type, date and the posts that use each; filter by folder, name or unused, paged. |
+| `get_media` | `posts:read` | One of those images as an image block, so the agent can see it before choosing it and write alt text. JPEG, PNG, WebP or GIF up to 1 MB. |
+| `create_draft` | `posts:write` | A new hidden draft authored by the approving user, optionally with a cover (`coverUrl` + `coverAlt`) and a social image (`ogImageUrl`) from `list_media`. Fails if the slug exists. |
+| `update_draft` | `posts:write` | Changes a draft the user authored while it is `draft` or `changes` and not live; an empty string clears an optional field, and `coverUrl: ""` removes the cover and its alt text. Needs the `revision` from `get_post` as `ifUpdatedAt`, so a person's edits are never overwritten. |
 | `submit_for_review` | `posts:write` | Sends such a draft to the review queue. |
 
-Bodies go through the publish sanitizer. Widget placeholders are checked against `admin.widgets`, and
-images must already be in the project's storage bucket or on the blog; what is removed is reported
-back to the agent. Each connection can create 20 drafts a day.
+Bodies go through the publish sanitizer, and widget placeholders are checked against `admin.widgets`.
+Images are never uploaded by the agent; it reuses what the media library already has:
+
+- A cover or social image must be an `https://` Storage URL for the project's bucket, pointing into
+  `covers/`, `posts/` or `seo/`, and the file must exist. The listing's URL is stored, not the one
+  the agent sent, and a cover needs alt text (at most 160 characters). Anything else is refused and
+  nothing is written. One image may be the cover of several posts.
+- A body `<img>` must point into those same folders, or at the blog itself; other images are
+  removed and reported back to the agent.
+
+Each connection can create 20 drafts a day and view 60 images an hour with `get_media`. The media
+listing and its usage scan are cached in memory for a minute.
 
 How access works:
 

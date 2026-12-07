@@ -3,6 +3,11 @@ export const MEDIA_FOLDERS = ['covers', 'posts', 'authors', 'logos', 'seo'] as c
 
 export type MediaFolder = typeof MEDIA_FOLDERS[number]
 
+/** Folders an MCP agent may read and reference: post images only, never author photos or the logo. */
+export const AGENT_MEDIA_FOLDERS = ['covers', 'posts', 'seo'] as const satisfies readonly MediaFolder[]
+
+export type AgentMediaFolder = typeof AGENT_MEDIA_FOLDERS[number]
+
 export type MediaUsageKind = 'post-cover' | 'post-body' | 'post-seo' | 'author-photo' | 'logo'
 
 /** One place a Storage file is referenced from. */

@@ -1,5 +1,5 @@
-import type { IMediaFile, MediaFolder, MediaUsageKind, MediaUsageMap } from '../models/media'
-import { MEDIA_FOLDERS } from '../models/media'
+import type { AgentMediaFolder, IMediaFile, MediaFolder, MediaUsageKind, MediaUsageMap } from '../models/media'
+import { AGENT_MEDIA_FOLDERS, MEDIA_FOLDERS } from '../models/media'
 
 /**
  * Pure helpers behind the media library: Storage path validation, download-URL parsing
@@ -147,6 +147,39 @@ export function storagePathFromRef(value: unknown, bucket?: string | null): stri
   if (bucket && parsed.bucket && parsed.bucket !== bucket)
     return null
   return validateMediaPath(parsed.path)
+}
+
+export function isAgentMediaFolder(value: unknown): value is AgentMediaFolder {
+  return typeof value === 'string' && (AGENT_MEDIA_FOLDERS as readonly string[]).includes(value)
+}
+
+/** `path` when it is a safe object path inside one of the `AGENT_MEDIA_FOLDERS`, else null. */
+export function agentObjectPath(path: unknown): string | null {
+  const valid = validateMediaPath(path)
+  return valid && isAgentMediaFolder(mediaFolderOf(valid)) ? valid : null
+}
+
+// Only Google's Storage hosts: `parseStorageRef` reads `/v0/b/...` paths on any host (emulator URLs)
+const STORAGE_HOSTS = ['firebasestorage.googleapis.com', 'storage.googleapis.com']
+
+/**
+ * The object path behind an image URL an MCP agent sent, or null. Stricter than
+ * `storagePathFromRef`: an `https://` Storage URL for exactly this bucket, pointing into
+ * `AGENT_MEDIA_FOLDERS`. Bare paths, `gs://` URIs, other buckets and other hosts are refused.
+ */
+export function agentMediaPath(url: unknown, bucket: string | null | undefined): string | null {
+  if (!bucket || typeof url !== 'string' || !/^https:\/\//i.test(url.trim()))
+    return null
+  let host: string
+  try {
+    host = new URL(url.trim()).hostname.toLowerCase()
+  } catch {
+    return null
+  }
+  if (!STORAGE_HOSTS.includes(host) && host !== `${bucket.toLowerCase()}.storage.googleapis.com`)
+    return null
+  const parsed = parseStorageRef(url)
+  return parsed?.bucket === bucket ? agentObjectPath(parsed.path) : null
 }
 
 function decodeHtmlEntities(value: string): string {
