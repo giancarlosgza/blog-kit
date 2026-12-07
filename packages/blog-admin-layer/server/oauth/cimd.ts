@@ -1,10 +1,9 @@
-import type { LookupAddress } from 'node:dns'
-import { Buffer } from 'node:buffer'
-import { lookup as dnsLookup } from 'node:dns'
-import { request } from 'node:https'
 import { isIP } from 'node:net'
+import { SafeFetchError, safeHttpsGet } from '#admin/server/net/safeFetch'
 import { OAuthError } from './errors'
 import { isAcceptableRedirectUri } from './redirect'
+
+export { isBlockedAddress } from '#admin/server/net/safeFetch'
 
 /**
  * Client ID Metadata Documents: the client's `client_id` is an HTTPS URL that serves its own
@@ -33,51 +32,6 @@ const DEFAULT_CACHE_MS = 60 * 60 * 1000
 const MAX_CACHE_MS = 24 * 60 * 60 * 1000
 const MAX_CACHE_ENTRIES = 100
 const MAX_REDIRECT_URIS = 20
-
-function ipv4ToInt(address: string): number {
-  return address.split('.').reduce((acc, part) => (acc << 8) + Number(part), 0) >>> 0
-}
-
-const BLOCKED_V4: [string, number][] = [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.0.0.0', 24],
-  ['192.0.2.0', 24],
-  ['192.168.0.0', 16],
-  ['198.18.0.0', 15],
-  ['198.51.100.0', 24],
-  ['203.0.113.0', 24],
-  ['224.0.0.0', 3]
-]
-
-/** Loopback, private, link-local, CGNAT, documentation, multicast and reserved ranges. */
-export function isBlockedAddress(address: string): boolean {
-  const version = isIP(address)
-  if (version === 4) {
-    const value = ipv4ToInt(address)
-    return BLOCKED_V4.some(([base, bits]) => {
-      const mask = bits === 0 ? 0 : (0xFFFFFFFF << (32 - bits)) >>> 0
-      return (value & mask) === (ipv4ToInt(base) & mask)
-    })
-  }
-  if (version === 6) {
-    const lower = address.toLowerCase()
-    // IPv4-mapped (::ffff:a.b.c.d) and NAT64 (64:ff9b::a.b.c.d) carry an IPv4 address
-    const mapped = lower.match(/^(?:::ffff:|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/)
-    if (mapped)
-      return isBlockedAddress(mapped[1]!)
-    if (lower === '::' || lower === '::1' || lower.startsWith('::ffff:') || lower.startsWith('64:ff9b:'))
-      return true
-    const first = Number.parseInt(lower.split(':')[0] || '0', 16)
-    // fc00::/7 unique local, fe80::/10 link-local, ff00::/8 multicast, 2001:db8::/32 documentation
-    return (first & 0xFE00) === 0xFC00 || (first & 0xFFC0) === 0xFE80 || (first & 0xFF00) === 0xFF00 || lower.startsWith('2001:db8:')
-  }
-  return true
-}
 
 /** `*` allows any host; otherwise the host must be listed exactly. */
 export function isClientHostAllowed(host: string, allowedHosts: string[]): boolean {
@@ -149,59 +103,28 @@ export function cacheLifetimeMs(cacheControl: string | undefined): number {
   return Math.min(Math.max(Number(maxAge[1]) * 1000, MIN_CACHE_MS), MAX_CACHE_MS)
 }
 
-/**
- * HTTPS GET that cannot be steered at an internal address: the DNS answer is checked inside the
- * socket's own lookup (so a second, different answer can't be used for the connection), redirects
- * are not followed, and the response is capped in time and size.
- */
-export const fetchClientDocument: DocumentFetcher = url => new Promise((resolve, reject) => {
-  const fail = (description: string) => reject(new OAuthError('invalid_client', description))
-
-  const req = request(url, {
-    method: 'GET',
-    headers: { 'accept': 'application/json', 'user-agent': 'blog-kit-admin-oauth' },
-    timeout: FETCH_TIMEOUT_MS,
-    lookup: (hostname, options, callback) => {
-      dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
-        if (error)
-          return callback(error, '', 4)
-        if (!addresses.length || addresses.some(entry => isBlockedAddress(entry.address)))
-          return callback(new Error('Client metadata host resolves to a blocked address'), '', 4)
-        if (options.all)
-          return (callback as unknown as (err: null, list: LookupAddress[]) => void)(null, addresses)
-        callback(null, addresses[0]!.address, addresses[0]!.family)
-      })
-    }
-  }, (res) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    res.on('data', (chunk: Buffer) => {
-      size += chunk.length
-      if (size > MAX_DOCUMENT_BYTES) {
-        req.destroy()
-        return fail('The client metadata document is too large')
-      }
-      chunks.push(chunk)
+/** The client's metadata document, fetched with the shared SSRF-hardened HTTPS GET. */
+export const fetchClientDocument: DocumentFetcher = async (url) => {
+  try {
+    const response = await safeHttpsGet(url, {
+      maxBytes: MAX_DOCUMENT_BYTES,
+      timeoutMs: FETCH_TIMEOUT_MS,
+      headers: { 'accept': 'application/json', 'user-agent': 'blog-kit-admin-oauth' }
     })
-    res.on('end', () => resolve({
-      status: res.statusCode ?? 0,
-      body: Buffer.concat(chunks).toString('utf8'),
-      cacheControl: res.headers['cache-control']
-    }))
-    res.on('error', () => fail('Could not read the client metadata document'))
-  })
-
-  req.setTimeout(FETCH_TIMEOUT_MS, () => {
-    req.destroy()
-    fail('The client metadata document took too long to load')
-  })
-  req.on('error', (error) => {
+    return { status: response.status, body: response.body.toString('utf8'), cacheControl: response.headers['cache-control'] }
+  } catch (error) {
+    const reason = error instanceof SafeFetchError ? error.reason : 'network'
+    if (reason === 'too_large')
+      throw new OAuthError('invalid_client', 'The client metadata document is too large')
+    if (reason === 'timeout')
+      throw new OAuthError('invalid_client', 'The client metadata document took too long to load')
+    if (reason === 'read')
+      throw new OAuthError('invalid_client', 'Could not read the client metadata document')
     // The cause stays in the server log; the client only learns that the fetch failed
-    console.log(`[oauth] client metadata fetch failed for ${url.host}: ${error.message}`)
-    fail('Could not load the client metadata document')
-  })
-  req.end()
-})
+    console.log(`[oauth] client metadata fetch failed for ${url.host}: ${(error as Error)?.message ?? error}`)
+    throw new OAuthError('invalid_client', 'Could not load the client metadata document')
+  }
+}
 
 /** Resolver with a small in-memory cache; one per server process. */
 export function createClientResolver(fetcher: DocumentFetcher = fetchClientDocument, now: () => number = Date.now) {

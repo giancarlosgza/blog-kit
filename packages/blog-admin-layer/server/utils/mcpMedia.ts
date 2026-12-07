@@ -1,11 +1,13 @@
 import type { H3Event } from 'h3'
 import type { IMcpMedia } from '#admin/server/mcp/tools'
 import type { IMediaFile, MediaUsageMap } from '#admin/shared/models/media'
+import { randomUUID } from 'node:crypto'
 import { getApp } from 'firebase-admin/app'
 import { getStorage } from 'firebase-admin/storage'
 import { McpToolError } from '#admin/server/mcp/tools'
 import { listMediaFiles, scanMediaUsage } from '#admin/server/utils/mediaLibrary'
 import { resolveStorageBucket } from '#admin/server/utils/storageBucket'
+import { buildDownloadUrl } from '#admin/shared/utils/media'
 
 const CACHE_MS = 60 * 1000
 
@@ -51,6 +53,21 @@ export function mcpMedia(event: H3Event): IMcpMedia | null {
       // Pinned to the generation just checked, so a file replaced in between is not read instead
       const [data] = await storage.file(path, { generation: metadata.generation }).download()
       return { data, contentType: metadata.contentType ?? null }
+    },
+    async store(path, data, { contentType, metadata }) {
+      // The same token metadata the client SDK writes, so the file gets the URL the library builds
+      const token = randomUUID()
+      await getStorage(getApp()).bucket(bucket).file(path).save(data, {
+        resumable: false,
+        contentType,
+        metadata: { metadata: { ...metadata, firebaseStorageDownloadTokens: token } },
+        // Only if nothing is at the path yet: an upload never replaces a file
+        preconditionOpts: { ifGenerationMatch: 0 }
+      })
+      // The next list_media (and the usage of a new cover) must see it
+      listings.delete(bucket)
+      usages.delete(bucket)
+      return { url: buildDownloadUrl(bucket, path, token)! }
     }
   }
 }

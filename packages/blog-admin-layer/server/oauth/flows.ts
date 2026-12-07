@@ -1,7 +1,7 @@
 import type { IOAuthCode, IOAuthGrant, IOAuthRequestInfo, IOAuthToken, OAuthScope } from '#admin/shared/models/oauth'
 import type { IClientMetadata } from './cimd'
 import type { IOAuthStore } from './store'
-import { OAUTH_SCOPES } from '#admin/shared/models/oauth'
+import { DEFAULT_OAUTH_SCOPES, OAUTH_SCOPES } from '#admin/shared/models/oauth'
 import { OAuthError } from './errors'
 import { isSameResource } from './metadata'
 import { buildRedirect, isLoopbackRedirect, isRedirectUriAllowed, redirectHost } from './redirect'
@@ -61,20 +61,22 @@ export interface IAccessTokenInfo {
 }
 
 /**
- * Keeps the scopes this server knows and drops the rest (`offline_access` included: refresh
- * tokens are always issued). No scope, or none we know, means the full set.
+ * Keeps the requested scopes this server offers and drops the rest (`offline_access` included:
+ * refresh tokens are always issued; `media:write` while uploads are off). No scope, or none
+ * offered, means the default set, which never includes `media:write`: it is granted only on request.
  */
-export function parseScopes(scope: unknown): OAuthScope[] {
+export function parseScopes(scope: unknown, offered: readonly OAuthScope[] = DEFAULT_OAUTH_SCOPES): OAuthScope[] {
   const requested = typeof scope === 'string' ? scope.split(/\s+/).filter(Boolean) : []
-  const known = OAUTH_SCOPES.filter(candidate => requested.includes(candidate))
-  return known.length ? known : [...OAUTH_SCOPES]
+  const known = OAUTH_SCOPES.filter(candidate => offered.includes(candidate) && requested.includes(candidate))
+  return known.length ? known : [...DEFAULT_OAUTH_SCOPES]
 }
 
 /**
  * Validates an authorize request against the client's own metadata document. Runs twice: when the
  * consent screen loads and again when the user approves, so nothing the browser sends is trusted.
+ * `offered` is what this server grants now (`offeredScopes`).
  */
-export function validateAuthorizeRequest(params: IAuthorizeParams, client: IClientMetadata, resource: string): IAuthorizeRequest {
+export function validateAuthorizeRequest(params: IAuthorizeParams, client: IClientMetadata, resource: string, offered: readonly OAuthScope[] = DEFAULT_OAUTH_SCOPES): IAuthorizeRequest {
   if (params.response_type !== 'code')
     throw new OAuthError('unsupported_response_type', 'response_type must be "code"')
   if (typeof params.redirect_uri !== 'string' || !isRedirectUriAllowed(params.redirect_uri, client.redirectUris))
@@ -90,7 +92,7 @@ export function validateAuthorizeRequest(params: IAuthorizeParams, client: IClie
     client,
     redirectUri: params.redirect_uri,
     codeChallenge: params.code_challenge,
-    scopes: parseScopes(params.scope),
+    scopes: parseScopes(params.scope, offered),
     resource,
     ...(typeof params.state === 'string' ? { state: params.state } : {})
   }
@@ -241,10 +243,11 @@ export async function refreshTokens(
     if (input.resource !== undefined && (typeof input.resource !== 'string' || !isSameResource(input.resource, token.resource)))
       return { ok: false, error: new OAuthError('invalid_target', 'resource does not match the refresh token') }
 
-    // A refresh may narrow the scope for this token pair but never widen the grant
+    // A refresh may narrow the scope for this token pair but never widen the grant, which bounds
+    // it: any known scope may be named here
     let scopes = token.scopes
     if (typeof input.scope === 'string' && input.scope.trim()) {
-      const requested = parseScopes(input.scope)
+      const requested = parseScopes(input.scope, OAUTH_SCOPES)
       if (!requested.every(scope => grant.scopes.includes(scope)))
         return { ok: false, error: new OAuthError('invalid_scope', 'The requested scope exceeds the granted scope') }
       scopes = requested

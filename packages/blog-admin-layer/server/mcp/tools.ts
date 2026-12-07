@@ -3,6 +3,7 @@ import type { Firestore } from 'firebase-admin/firestore'
 import type { Buffer } from 'node:buffer'
 import type { IMediaFile, MediaUsageMap } from '#admin/shared/models/media'
 import type { OAuthScope } from '#admin/shared/models/oauth'
+import type { IProcessedImage } from './images'
 import { SEO_DESCRIPTION_MAX, SEO_TITLE_MAX, toDateMs, toSlug } from '@giancarlosgza/blog-core'
 import { sanitizePostHtmlWithPolicy } from '@giancarlosgza/blog-core/sanitize'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
@@ -15,6 +16,7 @@ import { normalizeWidgetProps } from '#admin/shared/utils/widget-props'
  * The MCP tools as plain functions over Firestore, so they run in unit tests without the SDK or
  * Nitro. Nothing here can publish, schedule, unpublish or delete, and no function writes
  * `isPublished`, `publishAt` or `postContents`: an agent only ever produces hidden drafts.
+ * Adding an image is in `uploads.ts`; no tool deletes, replaces or moves a file.
  */
 
 /** A refusal the agent should read and act on (bad input, wrong state); shown as the tool result. */
@@ -32,7 +34,7 @@ export interface IMcpCaller {
   actor: IPostActor
 }
 
-/** Read-only access to the media library, injected so the tools run without Storage in tests. */
+/** Access to the media library, injected so the tools run without Storage in tests. */
 export interface IMcpMedia {
   bucket: string
   /** Every file in the media folders (all of them; the tools narrow it to the agent folders). */
@@ -40,6 +42,23 @@ export interface IMcpMedia {
   usage: () => Promise<MediaUsageMap>
   /** The object's bytes; refuses (`McpToolError`) an object larger than `maxBytes` before downloading it. */
   read: (path: string, maxBytes: number) => Promise<{ data: Buffer, contentType: string | null }>
+  /**
+   * Stores a new object with a download token and returns its tokenized URL. Never overwrites: an
+   * object already at `path` makes it fail. Only `upload_image` calls it.
+   */
+  store: (path: string, data: Buffer, options: { contentType: string, metadata: Record<string, string> }) => Promise<{ url: string }>
+}
+
+/** What `upload_image` needs besides the media library, injected like it. */
+export interface IMcpUploads {
+  /** Hosts an image may be imported from by URL; empty means bytes (`data`) only. */
+  allowedHosts: string[]
+  /** Counts one upload for the connection and for the draft; names the daily cap already used up, if one is. */
+  limit: (slug: string) => 'connection' | 'draft' | null
+  /** The image at an HTTPS URL, at most `maxBytes`; refuses (`McpToolError`) anything else. */
+  fetch: (url: URL, maxBytes: number) => Promise<Buffer>
+  /** Checks and re-encodes an image to WebP; refuses (`McpToolError`) what is not a usable JPEG, PNG or WebP. */
+  process: (data: Buffer) => Promise<IProcessedImage>
 }
 
 export interface IMcpToolContext {
@@ -47,6 +66,8 @@ export interface IMcpToolContext {
   widgets: Record<string, WidgetDescriptor>
   /** The media library; null when no Storage bucket is configured. */
   media: IMcpMedia | null
+  /** Adding images; null while uploads are off (`NUXT_MCP_UPLOADS`) or there is no media library. */
+  uploads: IMcpUploads | null
   /** The public blog's origin, whose own images a body may also use; null when not configured. */
   blogOrigin: string | null
   /** Accent color for new posts when the agent gives none. */
@@ -66,7 +87,9 @@ export const MCP_TOOL_SCOPES = {
   get_media: 'posts:read',
   create_draft: 'posts:write',
   update_draft: 'posts:write',
-  submit_for_review: 'posts:write'
+  submit_for_review: 'posts:write',
+  /** Registered only while uploads are on. */
+  upload_image: 'media:write'
 } as const satisfies Record<string, OAuthScope>
 
 export type McpToolName = keyof typeof MCP_TOOL_SCOPES
@@ -86,6 +109,8 @@ export const MCP_LIMITS = {
   imageAlt: 160,
   /** Bytes of one image returned by `get_media`. */
   mediaRead: 1024 * 1024,
+  /** Bytes of an image `upload_image` imports by URL (`data` is bounded by the endpoint's 1 MiB request cap). */
+  uploadBytes: 5 * 1024 * 1024,
   pageSize: 50,
   /** Posts read to build a `list_posts` page; blogs beyond this need a real paged query. */
   scan: 1000
@@ -117,7 +142,7 @@ function summarize(slug: string, post: IPost) {
 
 // ---------- input checks ----------
 
-function optionalText(value: unknown, label: string, max: number): string | undefined {
+export function optionalText(value: unknown, label: string, max: number): string | undefined {
   if (value === undefined || value === null)
     return undefined
   if (typeof value !== 'string')
@@ -128,14 +153,14 @@ function optionalText(value: unknown, label: string, max: number): string | unde
   return text
 }
 
-function requiredText(value: unknown, label: string, max: number): string {
+export function requiredText(value: unknown, label: string, max: number): string {
   const text = optionalText(value, label, max)
   if (!text)
     throw new McpToolError(`${label} is required.`)
   return text
 }
 
-function readSlug(value: unknown): string {
+export function readSlug(value: unknown): string {
   const slug = typeof value === 'string' ? value.trim() : ''
   if (!slug || slug.length > MCP_LIMITS.slug || toSlug(slug) !== slug)
     throw new McpToolError(`slug must be lowercase letters, digits and hyphens, at most ${MCP_LIMITS.slug} characters (e.g. "${toSlug(slug || 'my new post') || 'my-new-post'}").`)
@@ -262,8 +287,8 @@ export function prepareAgentBody(html: unknown, context: IMcpToolContext): { con
   return { contents: report.html, warnings }
 }
 
-/** The one gate for every write to an existing post. */
-function assertAgentCanEdit(post: IPost, caller: IMcpCaller, action: string): void {
+/** The one gate for every write to an existing post, and for adding an image to one. */
+export function assertAgentCanEdit(post: IPost, caller: IMcpCaller, action: string): void {
   if (post.isPublished === true)
     throw new McpToolError(`Cannot ${action}: this post is live. Changes to live posts are made by a person in the admin.`)
   const status = resolvePostStatus(post)

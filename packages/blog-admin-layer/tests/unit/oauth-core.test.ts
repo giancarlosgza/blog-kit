@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { cacheLifetimeMs, createClientResolver, isBlockedAddress, parseClientDocument, parseClientIdUrl } from '#admin/server/oauth/cimd'
 import { OAuthError } from '#admin/server/oauth/errors'
-import { authorizationServerMetadata, bearerChallenge, isSameResource, protectedResourceMetadata, resolveMcpUrls } from '#admin/server/oauth/metadata'
+import { authorizationServerMetadata, bearerChallenge, isSameResource, offeredScopes, protectedResourceMetadata, resolveMcpUrls } from '#admin/server/oauth/metadata'
 import { createRateLimiter } from '#admin/server/oauth/rateLimit'
 import { buildRedirect, isAcceptableRedirectUri, isRedirectUriAllowed, redirectHost } from '#admin/server/oauth/redirect'
 import { generateToken, hashToken, hasTokenPrefix, isValidCodeChallenge, verifyPkce } from '#admin/server/oauth/tokens'
@@ -50,6 +50,18 @@ describe('metadata documents', () => {
     expect(doc.scopes_supported).toContain('offline_access')
     // CIMD only: no dynamic registration endpoint
     expect(doc).not.toHaveProperty('registration_endpoint')
+  })
+
+  it('lists media:write only when uploads are on', () => {
+    const on = offeredScopes(true)
+    const off = offeredScopes(false)
+    expect(protectedResourceMetadata(URLS, 'Blog Admin', off).scopes_supported).toEqual(['posts:read', 'posts:write'])
+    expect(protectedResourceMetadata(URLS, 'Blog Admin', on).scopes_supported).toEqual(['posts:read', 'posts:write', 'media:write'])
+    expect(authorizationServerMetadata(URLS, off).scopes_supported).toEqual(['posts:read', 'posts:write', 'offline_access'])
+    expect(authorizationServerMetadata(URLS, on).scopes_supported).toEqual(['posts:read', 'posts:write', 'media:write', 'offline_access'])
+    expect(bearerChallenge(URLS)).not.toContain('media:write')
+    expect(bearerChallenge(URLS, { scopes: off })).not.toContain('media:write')
+    expect(bearerChallenge(URLS, { scopes: on })).toContain('scope="posts:read posts:write media:write"')
   })
 
   it('builds the WWW-Authenticate challenge', () => {

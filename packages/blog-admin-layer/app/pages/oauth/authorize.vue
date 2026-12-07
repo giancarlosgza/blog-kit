@@ -135,7 +135,7 @@ async function answer(approve: boolean) {
         </div>
 
         <p class="subtitle-2 text-muted mb-0">
-          It cannot publish, schedule or delete posts, or change settings, users or media.
+          It cannot publish, schedule or delete posts, change settings or users, or change or delete existing media.
           After you approve, you are sent to <strong class="text-break">{{ request.redirectHost }}</strong>.
         </p>
 

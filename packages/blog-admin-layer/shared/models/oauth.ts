@@ -1,13 +1,20 @@
-/** Scopes an MCP client can be granted. `posts:write` never includes publishing. */
-export const OAUTH_SCOPES = ['posts:read', 'posts:write'] as const
+/**
+ * Scopes an MCP client can be granted. `posts:write` never includes publishing. `media:write` is
+ * offered only while the site enables uploads, and only when a client asks for it.
+ */
+export const OAUTH_SCOPES = ['posts:read', 'posts:write', 'media:write'] as const
 export type OAuthScope = typeof OAUTH_SCOPES[number]
+
+/** What a client gets when it asks for no scope it knows, and all that is offered while uploads are off. */
+export const DEFAULT_OAUTH_SCOPES: readonly OAuthScope[] = ['posts:read', 'posts:write']
 
 /** Listed in the authorization server metadata only, so Claude asks for a refresh token. */
 export const OFFLINE_ACCESS_SCOPE = 'offline_access'
 
 export const OAUTH_SCOPE_LABELS: Record<OAuthScope, string> = {
   'posts:read': 'Read posts, drafts, tags, series and widgets',
-  'posts:write': 'Create and edit its own drafts and submit them for review'
+  'posts:write': 'Create and edit its own drafts and submit them for review',
+  'media:write': 'Add images to its own drafts'
 }
 
 /**

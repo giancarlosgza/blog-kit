@@ -100,6 +100,7 @@ export type PostEventType
     | 'scheduled'
     | 'published'
     | 'unpublished'
+    | 'image_added'
 
 /** `posts/{slug}/events/{autoId}` — workflow history, written by the server only. */
 export interface IPostEvent {

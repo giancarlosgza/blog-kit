@@ -43,7 +43,8 @@ const eventIcons: Record<PostEventType, string> = {
   approved: '&#xe86c;',
   scheduled: '&#xe8b5;',
   published: '&#xe2c6;',
-  unpublished: '&#xf236;'
+  unpublished: '&#xf236;',
+  image_added: '&#xe43e;'
 }
 
 /** Composables */

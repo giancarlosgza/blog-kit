@@ -14,6 +14,7 @@ import {
   validateAuthorizeRequest,
   verifyAccessToken
 } from '#admin/server/oauth/flows'
+import { offeredScopes } from '#admin/server/oauth/metadata'
 import { ACCESS_TOKEN_TTL_MS, AUTH_CODE_TTL_MS, hashToken, REFRESH_REUSE_GRACE_MS, REFRESH_TOKEN_TTL_MS } from '#admin/server/oauth/tokens'
 import { createMemoryOAuthStore } from './helpers/memoryOAuthStore'
 
@@ -84,6 +85,51 @@ describe('parseScopes', () => {
     expect(parseScopes(undefined)).toEqual(['posts:read', 'posts:write'])
     expect(parseScopes('offline_access')).toEqual(['posts:read', 'posts:write'])
     expect(parseScopes(['posts:read'])).toEqual(['posts:read', 'posts:write'])
+  })
+})
+
+describe('media:write scope', () => {
+  const WITH_UPLOADS = offeredScopes(true)
+
+  it('is offered only while uploads are on', () => {
+    expect(offeredScopes(false)).toEqual(['posts:read', 'posts:write'])
+    expect(WITH_UPLOADS).toEqual(['posts:read', 'posts:write', 'media:write'])
+  })
+
+  it('is never granted by default, even with uploads on', () => {
+    expect(parseScopes(undefined, WITH_UPLOADS)).toEqual(['posts:read', 'posts:write'])
+    expect(parseScopes('', WITH_UPLOADS)).toEqual(['posts:read', 'posts:write'])
+    expect(parseScopes('offline_access admin', WITH_UPLOADS)).toEqual(['posts:read', 'posts:write'])
+    expect(validateAuthorizeRequest(params({ scope: undefined }), client, RESOURCE, WITH_UPLOADS).scopes).toEqual(['posts:read', 'posts:write'])
+  })
+
+  it('is granted when asked for and offered', () => {
+    expect(parseScopes('posts:read posts:write media:write', WITH_UPLOADS)).toEqual(['posts:read', 'posts:write', 'media:write'])
+    const request = validateAuthorizeRequest(params({ scope: 'posts:read posts:write media:write offline_access' }), client, RESOURCE, WITH_UPLOADS)
+    expect(describeAuthorizeRequest(request).scopes).toEqual(['posts:read', 'posts:write', 'media:write'])
+  })
+
+  it('is dropped silently like any unknown scope while uploads are off', () => {
+    expect(parseScopes('posts:read media:write')).toEqual(['posts:read'])
+    expect(parseScopes('posts:read media:write', offeredScopes(false))).toEqual(['posts:read'])
+    expect(parseScopes('media:write')).toEqual(['posts:read', 'posts:write'])
+    expect(validateAuthorizeRequest(params({ scope: 'posts:read posts:write media:write' }), client, RESOURCE).scopes).toEqual(['posts:read', 'posts:write'])
+  })
+
+  it('reaches the token only through consent, and a refresh cannot add it', async () => {
+    const request = validateAuthorizeRequest(params({ scope: 'posts:read posts:write media:write' }), client, RESOURCE, WITH_UPLOADS)
+    const code = new URL(await approveAuthorizeRequest(memory.store, request, 'user-1', ISSUER, T0)).searchParams.get('code')!
+    const granted = await exchange(code)
+    expect(granted.scope).toBe('posts:read posts:write media:write')
+    expect((await verifyAccessToken(memory.store, granted.access_token, RESOURCE, T0 + 2000))?.scopes).toEqual(['posts:read', 'posts:write', 'media:write'])
+    // It may be narrowed away on refresh
+    const narrowed = await refresh(granted.refresh_token, T0 + 5000, { scope: 'posts:read posts:write' })
+    expect(narrowed.scope).toBe('posts:read posts:write')
+
+    // A connection approved without it cannot gain it by refreshing
+    const plain = await exchange(await authorize({}, 'user-2'))
+    expect(plain.scope).toBe('posts:read posts:write')
+    await expectOAuthError(refresh(plain.refresh_token, T0 + 5000, { scope: 'posts:read posts:write media:write' }), 'invalid_scope')
   })
 })
 

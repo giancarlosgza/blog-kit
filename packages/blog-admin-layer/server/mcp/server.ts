@@ -19,6 +19,7 @@ import {
   submitForReview,
   updateDraft
 } from './tools'
+import { uploadImage } from './uploads'
 
 export interface IMcpServerDeps {
   db: Firestore
@@ -35,6 +36,8 @@ export interface IMcpServerDeps {
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const
+// It may fetch a URL from an allowed host
+const UPLOAD = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const
 
 const slug = z.string().describe('URL slug of the post: lowercase letters, digits and hyphens')
 const draftFields = {
@@ -52,9 +55,10 @@ const draftFields = {
 const bodyField = z.string().describe('The article as HTML: p, h2, h3, ul, ol, blockquote, pre > code, a, table, img with a src from list_media and real alt text, and widget placeholders from list_widgets. Scripts, styles and images from anywhere else are removed')
 
 /**
- * The MCP server for one request, bound to the authenticated caller. Only drafting tools and
- * read-only media tools are registered: there is no tool for publishing, scheduling, deleting,
- * settings or users, and none that uploads or changes a file.
+ * The MCP server for one request, bound to the authenticated caller. Only drafting tools and media
+ * tools are registered: there is no tool for publishing, scheduling, deleting, settings or users.
+ * `upload_image` adds a new file for one of the agent's drafts, and only while uploads are on; no
+ * tool changes, replaces or deletes a file.
  */
 export function buildMcpServer(deps: IMcpServerDeps): McpServer {
   const { db, caller, context } = deps
@@ -173,6 +177,25 @@ export function buildMcpServer(deps: IMcpServerDeps): McpServer {
     }),
     annotations: WRITE
   }, input => run('submit_for_review', () => submitForReview(db, caller, input)))
+
+  if (context.uploads) {
+    const urlImport = context.uploads.allowedHosts.length
+      ? `, or url: an HTTPS link to the image file on ${context.uploads.allowedHosts.join(', ')} (with credit)`
+      : ' (importing by URL is not enabled on this blog)'
+    server.registerTool('upload_image', {
+      title: 'Add an image',
+      description: `Add a new image to the media library for one of your drafts (status draft or changes requested, not live), when nothing in list_media fits. use "cover" also sets it as the draft's cover with alt as its alt text; use "body" returns a url to place in the body with update_draft. Send the image as data (base64)${urlImport}. JPEG, PNG or WebP only; it is converted to WebP, at most 1920 px. Only use images you have the right to use, and say whose they are in credit. Limited per connection and per draft each day.`,
+      inputSchema: z.object({
+        slug,
+        use: z.enum(['cover', 'body']).describe('cover: becomes the draft cover. body: for an img in the body'),
+        data: z.string().optional().describe('The image file as base64 (JPEG, PNG or WebP). Send this or url'),
+        url: z.string().optional().describe('An https:// URL of the image file on an allowed host. Send this or data'),
+        alt: z.string().max(MCP_LIMITS.imageAlt).describe('What the image shows, in one sentence, for readers who cannot see it'),
+        credit: z.string().max(MCP_LIMITS.shortText).optional().describe('Author or source and licence, e.g. "Photo by Ana Ruiz on Unsplash (Unsplash License)". Required with url')
+      }),
+      annotations: UPLOAD
+    }, input => run('upload_image', () => uploadImage(db, caller, input, context)))
+  }
 
   return server
 }

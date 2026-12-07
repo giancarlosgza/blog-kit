@@ -84,7 +84,8 @@ from `@giancarlosgza/blog-core`; its helpers are auto-imported in app and server
 The admin can serve a remote [MCP](https://modelcontextprotocol.io) endpoint so an AI agent, such as
 a Claude scheduled task, reads posts and creates drafts without a browser session. A person still
 reviews and publishes: no tool can publish, schedule, unpublish or delete, change a live post, touch
-settings or users, or upload, change or delete a file. It is off by default.
+settings or users, or change, replace or delete a file. Adding new images to the agent's own drafts
+is a separate, opt-in feature (see [Agent image uploads](#agent-image-uploads)). It is off by default.
 
 Enable it:
 
@@ -110,9 +111,10 @@ Tools:
 | `create_draft` | `posts:write` | A new hidden draft authored by the approving user, optionally with a cover (`coverUrl` + `coverAlt`) and a social image (`ogImageUrl`) from `list_media`. Fails if the slug exists. |
 | `update_draft` | `posts:write` | Changes a draft the user authored while it is `draft` or `changes` and not live; an empty string clears an optional field, and `coverUrl: ""` removes the cover and its alt text. Needs the `revision` from `get_post` as `ifUpdatedAt`, so a person's edits are never overwritten. |
 | `submit_for_review` | `posts:write` | Sends such a draft to the review queue. |
+| `upload_image` | `media:write` | Only with `NUXT_MCP_UPLOADS=true`: adds a new image to the media library for such a draft, as its cover or for its body. See [Agent image uploads](#agent-image-uploads). |
 
 Bodies go through the publish sanitizer, and widget placeholders are checked against `admin.widgets`.
-Images are never uploaded by the agent; it reuses what the media library already has:
+Images come from the media library (including any the agent added with `upload_image`):
 
 - A cover or social image must be an `https://` Storage URL for the project's bucket, pointing into
   `covers/`, `posts/` or `seo/`, and the file must exist. The listing's URL is stored, not the one
@@ -146,7 +148,51 @@ Optional settings (comma-separated):
   `claude.ai,claude.com`; `*` accepts any host.
 - `NUXT_MCP_ALLOWED_ORIGINS`: extra browser origins allowed to call `/api/mcp`. Calls without an
   `Origin` header (Claude's servers) are always accepted.
+- `NUXT_MCP_UPLOADS`: `true` lets agents add images to their own drafts (scope `media:write`).
+- `NUXT_MCP_ALLOWED_IMAGE_HOSTS`: hosts `upload_image` may import an image URL from, such as
+  `images.unsplash.com`. Exact names only; empty (the default) allows image bytes only.
 
 Network: Claude calls the endpoint and the OAuth endpoints from `160.79.104.0/21` and
 `153.61.208.0/20`. A firewall, CDN or WAF in front of the admin must let them through. Rate limits are
 kept in memory, which fits the single Node process the admin runs as.
+
+### Agent image uploads
+
+Off by default. With `NUXT_MCP_UPLOADS=true` the server offers the `media:write` scope (consent text:
+"Add images to its own drafts") and registers `upload_image`. The scope is granted only when a client
+asks for it and the user approves it; existing connections keep the scopes they have, and gain it only
+by connecting again and approving it. Connected Apps marks a connection that holds it with **Adds
+images**. A connection without it gets 403 `insufficient_scope`. With uploads off the scope is neither
+advertised nor granted, and the tool does not exist.
+
+`upload_image` takes `slug`, `use` (`cover` or `body`), exactly one of `data` (base64 bytes) or `url`,
+`alt` (required, at most 160 characters) and `credit` (author or source and licence, at most 300
+characters; required with `url`):
+
+1. The draft must pass the same check as `update_draft` (the agent's own, `draft` or `changes`, not
+   live), and the daily caps must allow it, before anything is fetched or stored.
+2. `data` is bounded by the endpoint's 1 MiB request limit (about 700 KB of image). `url` imports from
+   the hosts in `NUXT_MCP_ALLOWED_IMAGE_HOSTS` only (exact host names, comma-separated; empty, the
+   default, turns URL import off). The fetch is HTTPS only, on the default port, refuses hosts that
+   resolve to private or reserved addresses (checked in the socket's own DNS lookup), does not follow
+   redirects, gives up after 10 seconds and refuses files over 5 MB. It is the same fetcher the OAuth
+   client metadata documents use.
+3. Only JPEG, PNG and WebP are accepted, decided by the file's first bytes (never the declared type
+   or name); SVG, GIF and anything else are refused. The image is decoded with `sharp` (images over
+   40 megapixels are refused before decoding), turned upright, fitted within 1920 px without enlarging
+   and re-encoded as WebP with no metadata, so EXIF and location data are dropped.
+4. It is stored as `covers/{slug}/{name}-{timestamp}.webp` or `posts/{slug}/{name}-{timestamp}.webp`
+   (the editor's layout), never over an existing file, with a download token (the same tokenized URL
+   as editor uploads) and the custom metadata `uploadedBy` (user ID), `grantId`, `via: mcp`, and
+   `sourceUrl` and `credit` when given. Like editor uploads, the file can be opened by its URL before
+   the post is published.
+5. With `use: "cover"` the draft's `imageURL`, `imagePath` and `imageAlt` are set; with `use: "body"`
+   the agent places the returned URL with `update_draft`.
+6. The post's history gets an `image_added` entry naming the use, the file, the source host and the
+   credit, so the reviewer sees where the image came from.
+
+Each connection can add 10 images a day and each draft 5 a day (in memory, like the other limits).
+No tool deletes, replaces or moves a file, or writes to `authors/`, `logos/` or `seo/`: an image the
+agent added and nobody uses shows up as unused in the media library, where a person can remove it.
+`sharp` ships prebuilt binaries as optional platform packages, so it installs without build scripts
+and is loaded only when an image is added.
