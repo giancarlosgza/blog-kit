@@ -1,13 +1,6 @@
 import type { IPostEvent } from '@giancarlosgza/blog-core'
-import { Timestamp } from 'firebase-admin/firestore'
 
 const EVENTS_LIMIT = 200
-
-function toMillis(value: unknown): number | null {
-  if (value instanceof Timestamp)
-    return value.toMillis()
-  return typeof value === 'number' ? value : null
-}
 
 /** Workflow history, newest first. Posts older than the history get a synthetic "created" entry. */
 export default defineEventHandler(async (event) => {
@@ -26,12 +19,9 @@ export default defineEventHandler(async (event) => {
   if (!postSnap.exists)
     throw createError({ statusCode: 404, statusMessage: 'Post not found' })
 
-  const events: IPostEvent[] = eventsSnap.docs.map((doc) => {
-    const data = doc.data() as IPostEvent
-    return { ...data, id: doc.id, at: toMillis(data.at) }
-  })
+  const events: IPostEvent[] = eventsSnap.docs.map(doc => toPostEvent(doc.id, doc.data() as IPostEvent))
 
-  const createdAt = toMillis(postSnap.get('createdAt'))
+  const createdAt = timestampToMillis(postSnap.get('createdAt'))
   if (createdAt && eventsSnap.size < EVENTS_LIMIT && !events.some(item => item.type === 'created')) {
     const authorName = postSnap.get('authorName') || postSnap.get('author')
     events.push({

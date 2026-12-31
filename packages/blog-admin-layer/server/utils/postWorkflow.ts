@@ -90,6 +90,27 @@ export function addPostEvent(tx: Transaction, ref: DocumentReference, event: Omi
   tx.create(ref.collection('events').doc(), data)
 }
 
+/** Unix ms of a stored date, or null when it isn't one. */
+export function timestampToMillis(value: unknown): number | null {
+  if (value instanceof Timestamp)
+    return value.toMillis()
+  return typeof value === 'number' ? value : null
+}
+
+/** The history entry the admin receives. */
+export function toPostEvent(id: string, data: IPostEvent): IPostEvent {
+  return {
+    id,
+    type: data.type,
+    from: data.from,
+    to: data.to,
+    note: data.note,
+    reasons: data.reasons,
+    actor: { uid: data.actor?.uid ?? '', name: data.actor?.name ?? '' },
+    at: timestampToMillis(data.at)
+  }
+}
+
 /** Plain JSON for a review map (Timestamps become Unix ms). */
 function serializeReview(review: IPostReview | undefined | null): IPostReview | null {
   if (!review)
