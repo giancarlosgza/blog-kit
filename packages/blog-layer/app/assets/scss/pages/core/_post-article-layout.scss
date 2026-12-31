@@ -10,7 +10,7 @@
 
     @include m.media-breakpoint-up(lg) {
       grid-template-columns: minmax(0, 1fr) minmax(0, var(--_post-column)) minmax(0, 1fr);
-      column-gap: 2.5rem;
+      column-gap: var(--cffy-space-40);
 
       & > * {
         grid-column: 2;
@@ -41,7 +41,7 @@
 
     @include m.media-breakpoint-up(xl) {
       position: sticky;
-      top: calc(var(--cffy-navbar-min-height, 4.25rem) + 1.5rem);
+      top: calc(var(--cffy-navbar-min-height, 4.25rem) + var(--cffy-space-24));
       align-self: start;
       display: flex;
       flex-direction: column;
@@ -59,7 +59,7 @@
 
   .post-article-rail-divider {
     inline-size: 1px;
-    block-size: 1.5rem;
+    block-size: var(--cffy-space-24);
     background: var(--cffy-outline-surface);
   }
 
@@ -108,7 +108,7 @@
     line-height: 1.4;
     text-align: start;
     color: var(--cffy-muted-a10);
-    transition: color 200ms var(--cffy-ease-decelerate);
+    transition: color var(--cffy-duration-200) var(--cffy-ease-decelerate);
 
     &.has-dot::before {
       content: '';
@@ -118,7 +118,7 @@
       margin-block-start: .5em;
       border-radius: calc(var(--cffy-radius-xl) * 2);
       background: transparent;
-      transition: background-color 200ms var(--cffy-ease-decelerate);
+      transition: background-color var(--cffy-duration-200) var(--cffy-ease-decelerate);
     }
 
     &.is-sub {
@@ -145,7 +145,7 @@
 
   .post-article-rail-number {
     flex-shrink: 0;
-    min-inline-size: 1rem;
+    min-inline-size: var(--cffy-space-16);
     font-family: var(--cffy-font-code);
     font-size: var(--cffy-fs-3xs);
     line-height: 1.8;
@@ -187,12 +187,12 @@
 
   // Part number in the icon slot
   .post-article-series-number {
-    min-inline-size: 1.75rem;
+    min-inline-size: var(--cffy-space-28);
     text-align: center;
     color: var(--_list-icon-color);
   }
 
   .post-article-toc-sub {
-    padding-inline-start: 1.25rem;
+    padding-inline-start: var(--cffy-space-20);
   }
 }

@@ -3,9 +3,7 @@ import { deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { useFirestore } from 'vuefire'
 import { RECOMMENDATIONS_COLLECTION } from '#admin/shared/models/recommendation'
 
-/**
- * Saved Gemini runs, newest first. Reopening the page reads this list instead of calling Gemini again.
- */
+/** Saved Gemini runs, newest first. Reopening the page reads this list instead of calling Gemini again. */
 export function useRecommendationRuns() {
   const db = useFirestore()
   const {

@@ -366,11 +366,9 @@ async function confirmDelete(): Promise<void> {
     />
 
     <!-- FAB -->
-    <div
-      v-show="!selected.length"
-      class="fab-group"
-    >
+    <div class="fab-group">
       <UiButton
+        v-if="!selected.length"
         variant="gradient"
         custom-class="btn-fab fab-mobile"
         aria-label="Upload image"
@@ -381,12 +379,13 @@ async function confirmDelete(): Promise<void> {
         </template>
       </UiButton>
       <UiButton
-        v-if="isAdmin && unusedFiles.length"
-        variant="tonal"
-        color="secondary"
+        v-else-if="isAdmin"
+        variant="filled"
+        color="danger"
         custom-class="btn-fab fab-mobile"
-        :aria-label="`Delete ${unusedFiles.length} unused files`"
-        @click="askDelete(unusedFiles)"
+        :aria-label="selectedUnused.length ? `Delete ${selectedUnused.length} selected ${selectedUnused.length === 1 ? 'file' : 'files'}` : 'Every selected file is in use'"
+        :disabled="!selectedUnused.length"
+        @click="askDelete(selectedUnused)"
       >
         <template #icon>
           <UiIconMaterial icon-code="&#xe872;" />

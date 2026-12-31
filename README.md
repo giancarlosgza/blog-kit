@@ -88,6 +88,23 @@ repository `blog-kit`, workflow `publish.yml`, environment `Development` and the
 permission. The `Development` environment must exist in the repository settings; it needs no secrets.
 `pnpm publish:layers` (with `npm login`) still works from a local checkout.
 
+### Restyling the corners
+Set Colorffy's three shape roles on `:root`, in the site's own CSS, to change every corner at once:
+
+```css
+:root {
+  --cffy-shape-container: var(--cffy-radius-xl); /* cards, panels, dialogs */
+  --cffy-shape-field: var(--cffy-radius-lg); /* inputs, selects, the post editor */
+  --cffy-shape-control: var(--cffy-radius-lg); /* tabs, nav links, clickable rows */
+}
+```
+
+`--corner-radius-large`, `--corner-radius-card` and `--corner-radius-card-increased` derive from the container
+role; set one only to size it apart. Avatars, badges and the floating bars stay round.
+
+The admin's buttons and chips are fully rounded through `--cffy-btn-radius` and `--cffy-chip-radius`, so the
+control role doesn't reach them. Set both to `var(--cffy-shape-control)` on `:root` to make them follow it.
+
 ### Upgrading a site to the next release
 - `/api/blog/*` returns only the documented fields of posts, authors, tags, series and settings. Post review
   data (`status`, `publishAt`, `review`) and `imagePath` are gone, and so are custom fields a site stored in
@@ -97,6 +114,19 @@ permission. The `Development` environment must exist in the repository settings;
   admin, then run [`movePostReviews`](packages/blog-firebase/README.md#moving-post-reviews) once. Until it
   runs, reviews already in progress keep working but stay on the public documents. Sites that copied the
   rules need the new `postReviews` block.
+- The layers' corners follow Colorffy's shape roles. The defaults look the same; a site that already sets the
+  roles will see post cards, panels, thumbnails and editor previews follow them too. See
+  [Restyling the corners](#restyling-the-corners).
+- The admin's buttons and chips are fully rounded by default. Set `--cffy-btn-radius` and `--cffy-chip-radius`
+  on `:root` to change them.
+- The login page shows Google first and opens the email form on request. The footer of the login and app approval
+  pages moved below the card, so a custom page that used `.auth-card-footer` should put `.auth-footer` after
+  `.auth-card`.
+- The dashboard has new cards. A custom page that used `AppStatsBounceRateChart`, `AppStatsBrowserDonut`,
+  `AppStatsChannelDonut`, `AppStatsBreakdownTable`, `AppStatsReferrerTable`, `AppStatsCountryTable`,
+  `AppStatsReferralLandingTable` or `AppStatsChart` should use `AppStatsRankedCard` or `AppStatsShareCard`.
+  `AppStatsTimeChart` takes `points` instead of `stats`, and `/api/analytics/top-posts` returns up to 10 posts
+  without their daily `series`.
 
 ### Upgrading a site to 0.5.0
 - The layers need Nuxt 4.6.1 or later and Node 24.15 or later (`@nuxtjs/robots` 7, `@nuxtjs/sitemap` 9 and

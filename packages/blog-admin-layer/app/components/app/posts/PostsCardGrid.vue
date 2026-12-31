@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { IPost } from '@giancarlosgza/blog-core'
-import { breakpointsBootstrapV5, useBreakpoints } from '@vueuse/core'
 import { resolvePostStatus } from '#admin/shared/utils/post-status'
 import { NuxtLink } from '#components'
 
@@ -23,11 +22,10 @@ const emit = defineEmits<{
 
 /** Data */
 const { defaultAuthor } = useAppConfig().admin
-const breakpoints = useBreakpoints(breakpointsBootstrapV5)
-const isMobile = breakpoints.smallerOrEqual('sm')
 const active = useState('activePost', () => null as string | null)
 
 /** Composables */
+const { isMobile } = useAppBreakpoints()
 const { blogUrl } = useBlogUrl()
 const { formatTitleDate } = useAdminDateFormat()
 

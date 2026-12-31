@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { IAuthor, ITag } from '@giancarlosgza/blog-core'
 import type { PostSort, PostStatusFilter } from '#admin/app/utils/post-filters'
-import { breakpointsBootstrapV5, useBreakpoints, useMounted, watchDebounced } from '@vueuse/core'
+import { watchDebounced } from '@vueuse/core'
 import { authorKey, DEFAULT_POST_SORT, POST_SORT_OPTIONS, POST_STATUS_OPTIONS } from '#admin/app/utils/post-filters'
 
 /** Interfaces */
@@ -32,11 +32,8 @@ const authorQueryKeyword = defineModel<string | null>('authorQueryKeyword', { de
 const tagQueryKeyword = defineModel<string | null>('tagQueryKeyword', { default: null })
 const sortByQueryKeyword = defineModel<PostSort>('sortByQueryKeyword', { default: DEFAULT_POST_SORT })
 
-/** Breakpoints */
-const breakpoints = useBreakpoints(breakpointsBootstrapV5)
-const isMounted = useMounted()
-const isSmallScreen = breakpoints.smallerOrEqual('sm')
-const isMobile = computed<boolean>(() => isMounted.value && isSmallScreen.value)
+/** Composables */
+const { isMobile } = useAppBreakpoints()
 
 /** Data */
 const localSearchQuery = ref<string | null>(searchQueryKeyword.value)

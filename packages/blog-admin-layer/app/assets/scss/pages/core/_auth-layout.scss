@@ -1,3 +1,5 @@
+@use '@colorffy/css/scss/abstracts/mixins' as m;
+
 @layer pages {
   main:has(> .auth-page) {
     padding-bottom: 0;
@@ -5,22 +7,30 @@
 
   .auth-page {
     display: grid;
+    grid-template: 1fr auto / minmax(0, 1fr);
     justify-items: center;
+    gap: var(--cffy-space-16);
     min-block-size: 100dvh;
-    padding: var(--cffy-space-24) var(--cffy-space-16);
+    padding: var(--cffy-space-24) var(--cffy-space-16) var(--cffy-space-16);
   }
 
   .auth-card {
+    --_card-max-width: 26rem;
+
     display: flex;
     flex-direction: column;
-    gap: var(--cffy-space-20);
+    gap: var(--cffy-space-24);
     align-self: center;
     inline-size: 100%;
-    max-inline-size: 26rem;
+    max-inline-size: var(--_card-max-width);
     padding: var(--cffy-space-32);
     border-radius: var(--corner-radius-large);
     background-color: var(--cffy-surface-body-pane);
     box-shadow: var(--cffy-shadow-sm);
+
+    @include m.media-query(600) {
+      padding: var(--cffy-space-24);
+    }
 
     & .auth-card-heading {
       display: flex;
@@ -40,17 +50,37 @@
       gap: var(--cffy-space-12);
     }
 
-    & .auth-card-footer {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--cffy-space-8) var(--cffy-space-16);
-      color: var(--cffy-muted-a10);
+    & .auth-card-methods {
+      display: grid;
+      gap: var(--cffy-space-12);
+    }
 
-      & a {
-        color: inherit;
-        line-height: inherit;
-      }
+    // Google's mark needs a white ground on any button color
+    & .auth-card-google {
+      display: grid;
+      place-items: center;
+      padding: var(--cffy-space-4);
+      border-radius: var(--cffy-radius-full);
+      background-color: var(--cffy-color-brand-white-500);
+    }
+
+    & .auth-card-notice {
+      padding-block-start: var(--cffy-space-20);
+      border-block-start: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
+    }
+  }
+
+  .auth-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cffy-space-8) var(--cffy-space-16);
+    color: var(--cffy-muted-a10);
+
+    & a {
+      color: inherit;
+      line-height: inherit;
     }
   }
 
@@ -65,13 +95,13 @@
       display: flex;
       align-items: center;
       gap: var(--cffy-space-14);
-      min-block-size: 4.5rem;
+      min-block-size: var(--cffy-space-72);
       padding: var(--cffy-space-14) var(--cffy-space-16) var(--cffy-space-14) var(--cffy-space-14);
       border-radius: var(--corner-radius-large);
       background-color: var(--_row-bg);
       box-shadow: var(--cffy-shadow-sm);
       color: var(--cffy-on-background);
-      transition: background-color 200ms ease;
+      transition: background-color var(--cffy-duration-200) ease;
 
       &:hover,
       &:focus-visible {
@@ -96,11 +126,8 @@
       flex-grow: 1;
     }
 
-    & .auth-current-name,
-    & .auth-current-email {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    & :is(.auth-current-name, .auth-current-email) {
+      overflow-wrap: anywhere;
     }
 
     & .auth-current-name {
@@ -123,7 +150,7 @@
       flex-shrink: 0;
       padding: var(--cffy-space-4) var(--cffy-space-8);
       border: var(--cffy-border-width-sm) solid var(--cffy-muted-a20);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       font-family: var(--cffy-font-code);
       font-size: var(--cffy-fs-4xs);
       line-height: 1;
@@ -136,7 +163,7 @@
       color: var(--cffy-muted-base);
     }
 
-    & .auth-current-footer {
+    & :is(.auth-current-header, .auth-current-footer) {
       display: flex;
       align-items: center;
       justify-content: space-between;

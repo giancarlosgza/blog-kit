@@ -15,9 +15,7 @@ interface INavItem {
 }
 interface INavGroup {
   id: string
-  /** Group heading; the first group has none */
-  text?: string
-  icon: string
+  text: string
   items: INavItem[]
 }
 
@@ -41,15 +39,15 @@ const userName = computed(() => user.value?.displayName || 'User')
 const userEmail = computed(() => user.value?.email || null)
 const navGroups = computed<INavGroup[]>(() => [
   {
-    id: 'workflow',
-    icon: '&#xe66b;',
+    id: 'content',
+    text: 'Content',
     items: [
       {
-        id: 'dashboard-link',
-        tooltipText: 'Dashboard',
-        name: 'Dashboard',
-        icon: '&#xe66b;',
-        routeName: { name: 'index' }
+        id: 'posts-link',
+        tooltipText: 'Posts',
+        name: 'Posts',
+        icon: '&#xef42;',
+        routeName: { name: 'posts' }
       },
       ...(isAdmin.value
         ? [{
@@ -60,21 +58,7 @@ const navGroups = computed<INavGroup[]>(() => [
             routeName: { name: 'reviews' },
             badge: reviewCount.value
           }]
-        : [])
-    ]
-  },
-  {
-    id: 'content',
-    text: 'Content',
-    icon: '&#xef42;',
-    items: [
-      {
-        id: 'posts-link',
-        tooltipText: 'Posts',
-        name: 'Posts',
-        icon: '&#xef42;',
-        routeName: { name: 'posts' }
-      },
+        : []),
       {
         id: 'post-ideas-link',
         tooltipText: 'Post ideas with AI',
@@ -109,7 +93,6 @@ const navGroups = computed<INavGroup[]>(() => [
     ? [{
         id: 'settings',
         text: 'Settings',
-        icon: '&#xe8b8;',
         items: [
           {
             id: 'blog-settings-link',
@@ -172,12 +155,26 @@ function handleSignOut(): void {
 
     <!-- Body  -->
     <template #body>
+      <!-- General -->
+      <UiSidebarGroup class="mt-2">
+        <UiSidebarLink
+          id="dashboard-link"
+          :as="NuxtLink"
+          :to="{ name: 'index' }"
+          text="Dashboard"
+          icon="&#xe66b;"
+          tooltip-text="Dashboard"
+          tooltip-placement="right-start"
+        />
+      </UiSidebarGroup>
+
+      <!-- Groups -->
       <UiSidebarGroup
-        v-for="(group, index) in navGroups"
+        v-for="group in navGroups"
         :key="group.id"
         :text="group.text"
-        :icon="group.icon"
-        :class="{ 'mt-2': index === 0 }"
+        :tooltip-text="group.text"
+        collapsible
       >
         <UiSidebarLink
           v-for="link in group.items"
@@ -189,6 +186,7 @@ function handleSignOut(): void {
           :icon="link.icon"
           :tooltip-text="link.tooltipText"
           tooltip-placement="right-start"
+          child
         >
           <template
             v-if="link.badge"

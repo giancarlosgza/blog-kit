@@ -1,8 +1,6 @@
 import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app'
 
-/**
- * Default Admin SDK app for server routes: the cached public read endpoints.
- */
+/** Default Admin SDK app for server routes: the cached public read endpoints. */
 export default defineNitroPlugin(() => {
   // Skip firebase initialization during build/prerender
   if (import.meta.prerender)

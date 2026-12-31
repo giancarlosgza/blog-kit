@@ -2,9 +2,6 @@ import type { DocumentData, QueryConstraint, QueryDocumentSnapshot } from 'fireb
 import { collection, getDocs, limit, orderBy, query, startAfter } from 'firebase/firestore'
 import { useFirestore } from 'vuefire'
 
-/**
- * Configuration options for the Firebase collection composable.
- */
 export interface UseFirebaseCollectionOptions<T> {
   /** The path to the collection, as a string or array of path segments (e.g., ['users', userId, 'posts']). */
   collectionPath: string | string[]
@@ -18,12 +15,7 @@ export interface UseFirebaseCollectionOptions<T> {
   mapDoc?: (_snapshot: QueryDocumentSnapshot<DocumentData>) => T
 }
 
-/**
- * A composable that handles fetching, mapping, and paginating documents from a Firestore collection.
- * It manages independent loading states (`isLoading`, `isLoadingMore`) to prevent UX jitter during pagination.
- *
- * @param options Configuration object for the collection query.
- */
+/** Fetches and paginates a Firestore collection. */
 export function useFirebaseCollection<T = any>(options: UseFirebaseCollectionOptions<T>) {
   const db = useFirestore()
   const {
@@ -45,12 +37,7 @@ export function useFirebaseCollection<T = any>(options: UseFirebaseCollectionOpt
   const hasMoreDocs = ref<boolean>(false)
   const hasNotDocs = computed(() => !isLoading.value && (!documents.value || documents.value.length < 1))
 
-  /**
-   * Fetches the initial batch of documents from the collection.
-   * Resets pagination state and replaces the current documents array.
-   *
-   * @param constraints Optional array of standard Firestore QueryConstraints to apply dynamically. Can also receive a DOM Event if attached directly to a button click.
-   */
+  /** Replaces the documents with the first page. Also accepts a DOM event, so it can be a click handler. */
   async function fetchDocs(constraints: QueryConstraint[] | Event = []) {
     const validConstraints = Array.isArray(constraints) ? constraints : []
     isLoading.value = true
@@ -74,12 +61,7 @@ export function useFirebaseCollection<T = any>(options: UseFirebaseCollectionOpt
     }
   }
 
-  /**
-   * Fetches the next batch of documents starting after the last fetched document.
-   * Appends the new results to the existing documents array.
-   *
-   * @param constraints Optional array of standard Firestore QueryConstraints to apply dynamically. Can also receive a DOM Event if attached directly to a button click.
-   */
+  /** Appends the next page. */
   async function loadMoreDocs(constraints: QueryConstraint[] | Event = []) {
     const validConstraints = Array.isArray(constraints) ? constraints : []
     if (docsLimit === null || !lastDoc.value || !hasMoreDocs.value || isLoadingMore.value)

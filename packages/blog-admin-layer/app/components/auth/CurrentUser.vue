@@ -50,9 +50,20 @@ const initials = computed((): string => {
     >
       Current user status
     </h2>
-    <p class="caption text-muted mb-0">
-      Continue as
-    </p>
+    <div class="auth-current-header">
+      <p class="caption text-muted mb-0">
+        Continue as
+      </p>
+      <span class="auth-current-provider">
+        <UiIconSvg
+          v-if="providerIcon"
+          :content="getBrandIcon(providerIcon)"
+          :class="getBrandIconClass(providerIcon)"
+          :size="12"
+        />
+        {{ providerLabel }}
+      </span>
+    </div>
     <NuxtLink
       :to="continueTo"
       class="auth-current-row undecorated"
@@ -70,15 +81,6 @@ const initials = computed((): string => {
           v-if="email"
           class="auth-current-email"
         >{{ email }}</span>
-      </span>
-      <span class="auth-current-provider">
-        <UiIconSvg
-          v-if="providerIcon"
-          :content="getBrandIcon(providerIcon)"
-          :class="getBrandIconClass(providerIcon)"
-          :size="12"
-        />
-        {{ providerLabel }}
       </span>
       <UiIconMaterial
         icon-code="&#xe5cc;"

@@ -93,7 +93,7 @@
           align-items: center;
           gap: var(--cffy-space-4);
           padding-inline: var(--cffy-space-4) var(--cffy-space-4);
-          border-radius: var(--cffy-radius-md);
+          border-radius: min(var(--cffy-shape-control), var(--cffy-shape-container));
           background-color: var(--_rail-row-bg);
           transition: background-color var(--cffy-duration-150) var(--cffy-ease-decelerate);
 
@@ -124,7 +124,7 @@
           &:focus-visible {
             outline: var(--cffy-border-width-md) solid var(--cffy-primary-a10);
             outline-offset: calc(var(--cffy-border-width-md) * -1);
-            border-radius: var(--cffy-radius-sm);
+            border-radius: min(var(--cffy-radius-sm), var(--cffy-shape-control));
           }
         }
 
@@ -229,6 +229,9 @@
         }
 
         & .recommendation-turn {
+          --_turn-radius: min(var(--cffy-radius-xl), calc(var(--cffy-shape-container) * 1000));
+          --_turn-tail-radius: min(var(--cffy-radius-sm), var(--cffy-shape-container));
+
           align-self: flex-end;
           max-inline-size: 75%;
           margin-block-end: 0;
@@ -236,7 +239,7 @@
           font-size: var(--cffy-fs-sm);
           line-height: var(--cffy-fs-sm--line-height);
           background-color: var(--cffy-surface-container-high);
-          border-radius: var(--cffy-radius-xl) var(--cffy-radius-xl) var(--cffy-radius-sm) var(--cffy-radius-xl);
+          border-radius: var(--_turn-radius) var(--_turn-radius) var(--_turn-tail-radius) var(--_turn-radius);
         }
 
         & .recommendations-composer {
@@ -274,8 +277,6 @@
         }
 
         & .recommendations-chips {
-          --cffy-chip-radius: var(--cffy-radius-full);
-
           gap: var(--cffy-space-8);
           justify-content: safe center;
           scrollbar-width: none;
@@ -289,7 +290,7 @@
           --_beam-length: 10rem;
           --_beam-duration: 1.5s;
           --_prompt-solid: 84%;
-          --_prompt-radius: 1.75rem;
+          --_prompt-radius: min(calc(var(--cffy-shape-field) * 3.5), 1.75rem);
           --_prompt-padding: .55rem;
           --_prompt-gap: .35rem;
           --_prompt-min-height: 2.75rem;

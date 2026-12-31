@@ -101,19 +101,15 @@ function regenerateSlug() {
               :error-messages="props.errors.name"
               required autofocus
             />
-            <div class="d-grid gap-2">
-              <UiInputText
-                id="slug"
-                v-model="form.slug"
-                label="Slug"
-                placeholder="Ex. jane-doe"
-                size="sm"
-                class="mb-0"
-              />
-              <p class="fs-3xs text-muted text-break mb-0">
-                {{ blogHost }}/authors/{{ form.slug || '…' }}
-              </p>
-            </div>
+            <UiInputText
+              id="slug"
+              v-model="form.slug"
+              label="Slug"
+              placeholder="Ex. jane-doe"
+              size="sm"
+              :caption="`${blogHost}/authors/${form.slug || '…'}`"
+              class="mb-0"
+            />
             <UiInputTextarea
               id="description"
               v-model="form.description"
@@ -144,11 +140,9 @@ function regenerateSlug() {
             type="url"
             placeholder="Ex. https://x.com/username"
             size="sm"
-            class="mb-2"
+            caption="Personal site or social profile shown on the author page"
+            class="mb-0"
           />
-          <p class="fs-3xs text-muted mb-0">
-            Personal site or social profile shown on the author page
-          </p>
         </template>
       </UiCard>
     </div>
@@ -228,11 +222,9 @@ function regenerateSlug() {
               input-label="Drop or select photo"
               accept="image/*"
               size="sm"
+              caption="Raster images are optimized to WebP before upload"
               class="mb-0"
             />
-            <p class="fs-3xs text-muted mb-0">
-              Raster images are optimized to WebP before upload
-            </p>
             <UiAlert
               v-if="isUploadingPhoto"
               type="tonal"

@@ -59,6 +59,7 @@ const deleteLabel = computed<string>(() => props.deletableCount && props.deletab
         variant="tonal"
         color="danger"
         size="sm"
+        custom-class="media-selection-delete"
         :text="deleteLabel"
         :tooltip-text="props.deletableCount ? 'Delete the selected files that aren’t used anywhere' : 'Every selected file is in use'"
         :disabled="!props.deletableCount"

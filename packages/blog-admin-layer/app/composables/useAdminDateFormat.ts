@@ -1,15 +1,7 @@
 import { formatTimeAgo } from '@vueuse/core'
 
-/**
- * Date formatting helpers for admin UI
- * - formatDate: human-friendly "time ago" with fallback
- * - formatTitleDate: locale date string for title tooltips
- * - formatDateTime: locale date + time (scheduled publish times)
- */
+/** Admin date labels: relative, date only, and date with time. */
 export function useAdminDateFormat() {
-  /**
-   * Converts Firestore Timestamp to Date if needed
-   */
   function toDate(date: any): Date | null {
     if (!date) {
       return null
@@ -29,9 +21,6 @@ export function useAdminDateFormat() {
     return null
   }
 
-  /**
-   * Returns a human-friendly relative time string or fallback
-   */
   function formatDate(date: any, fallback = '-'): string {
     const convertedDate = toDate(date)
     if (!convertedDate) {
@@ -40,9 +29,6 @@ export function useAdminDateFormat() {
     return formatTimeAgo(convertedDate)
   }
 
-  /**
-   * Returns a localized date string for titles/tooltips
-   */
   function formatTitleDate(date: any, locale = 'en-US'): string {
     const convertedDate = toDate(date)
     if (!convertedDate) {
@@ -51,9 +37,6 @@ export function useAdminDateFormat() {
     return convertedDate.toLocaleDateString(locale)
   }
 
-  /**
-   * Returns a localized date and time, e.g. "Sep 24, 2026, 10:00 AM"
-   */
   function formatDateTime(date: any, locale = 'en-US'): string {
     const convertedDate = toDate(date)
     if (!convertedDate) {

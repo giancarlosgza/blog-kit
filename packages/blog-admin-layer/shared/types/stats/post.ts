@@ -52,8 +52,6 @@ export interface TopPost {
   views: number
   previousViews: number
   change: number | null
-  /** Daily pageviews over the range, oldest first. */
-  series: number[]
 }
 
 /** `GET /api/analytics/top-posts?range=` */

@@ -3,11 +3,11 @@ import type { V2QueryResponse } from '#admin/shared/types/stats/plausible-v2'
 import type { TopPost, TopPostsResponse } from '#admin/shared/types/stats/post'
 import { getApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { deltaPercent, fillDaily, pageToPostSlug, periodSpans, postPagePaths, rankSlugs, resolvePostAnalyticsRange, selectTopPosts, spanDays, viewsBySlug } from '#admin/shared/utils/post-analytics'
+import { deltaPercent, periodSpans, postPagePaths, rankSlugs, resolvePostAnalyticsRange, selectTopPosts, viewsBySlug } from '#admin/shared/utils/post-analytics'
 
-const TOP_LIMIT = 5
+const TOP_LIMIT = 10
 // Home, listings and pages of drafts share the breakdown, so over-fetch before matching posts.
-const CANDIDATE_LIMIT = 30
+const CANDIDATE_LIMIT = 50
 
 function toMillisValue(value: unknown): number | null {
   if (typeof value === 'number')
@@ -65,21 +65,14 @@ export default defineEventHandler(async (event): Promise<TopPostsResponse> => {
     return empty
 
   const filters = [['is', 'event:page', top.flatMap(item => postPagePaths(item.slug))]]
-  const [previousResult, timeseriesResult] = await Promise.allSettled([
-    plausible({ metrics: ['pageviews'], dimensions: ['event:page'], date_range: [previous.from, previous.to], filters }),
-    plausible({ metrics: ['pageviews'], dimensions: ['time:day', 'event:page'], date_range: [current.from, current.to], filters })
-  ])
-  if (previousResult.status === 'rejected')
-    throw plausibleUnavailable(previousResult.reason, 'top posts comparison')
-  // Sparklines are decoration: without the daily breakdown the rows still rank and compare.
-  if (timeseriesResult.status === 'rejected')
-    logPlausibleFailure(timeseriesResult.reason, 'top posts daily series')
-  const previousBreakdown = previousResult.value
-  const timeseries = timeseriesResult.status === 'fulfilled' ? timeseriesResult.value : null
+  let previousBreakdown: V2QueryResponse
+  try {
+    previousBreakdown = await plausible({ metrics: ['pageviews'], dimensions: ['event:page'], date_range: [previous.from, previous.to], filters })
+  } catch (err) {
+    throw plausibleUnavailable(err, 'top posts comparison')
+  }
 
   const previousViews = viewsBySlug(pageRows(previousBreakdown))
-  const days = spanDays(current)
-  const dailyRows = (timeseries?.results ?? []).map(row => ({ slug: pageToPostSlug(row.dimensions[1]), date: row.dimensions[0], value: row.metrics[0] }))
 
   return {
     ...empty,
@@ -93,8 +86,7 @@ export default defineEventHandler(async (event): Promise<TopPostsResponse> => {
         createdAt: toMillisValue(post.createdAt),
         views: count,
         previousViews: before,
-        change: deltaPercent(count, before),
-        series: timeseries ? fillDaily(days, dailyRows.filter(row => row.slug === slug)) : []
+        change: deltaPercent(count, before)
       }
     })
   }

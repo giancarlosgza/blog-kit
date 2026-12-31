@@ -1,8 +1,6 @@
 import type { IFirestoreDateValue } from './date'
 
-/**
- * `authors/{uid}` — author profile. Document ID is the Firebase Auth UID.
- */
+/** `authors/{uid}` — author profile. Document ID is the Firebase Auth UID. */
 export interface IAuthor {
   id?: string
   uid?: string

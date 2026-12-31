@@ -311,36 +311,28 @@ watch(imageFile, async (file) => {
         <UiDivider />
 
         <!-- Canonical -->
-        <div class="d-grid gap-2">
-          <UiInputText
-            id="seo-canonical"
-            v-model="form.canonicalURL"
-            label="Canonical URL"
-            :placeholder="`Using: ${fallback.canonical}`"
-            type="url"
-            size="sm"
-            :error-messages="canonicalErrors"
-            class="mb-0"
-          />
-          <p class="fs-3xs text-muted mb-0">
-            Only for content republished from another site
-          </p>
-        </div>
+        <UiInputText
+          id="seo-canonical"
+          v-model="form.canonicalURL"
+          label="Canonical URL"
+          :placeholder="`Using: ${fallback.canonical}`"
+          type="url"
+          size="sm"
+          :error-messages="canonicalErrors"
+          caption="Only for content republished from another site"
+          class="mb-0"
+        />
 
         <!-- Indexing -->
-        <div class="d-grid gap-2">
-          <UiInputCheck
-            id="seo-noindex"
-            v-model="form.noindex"
-            size="sm"
-            label="Hide from search engines"
-            variant="switch"
-            class="mb-0"
-          />
-          <p class="fs-3xs text-muted mb-0">
-            {{ form.noindex ? 'Adds noindex and leaves the post out of the sitemap. It stays public by link' : 'Search engines can index this post' }}
-          </p>
-        </div>
+        <UiInputCheck
+          id="seo-noindex"
+          v-model="form.noindex"
+          size="sm"
+          label="Hide from search engines"
+          variant="switch"
+          :caption="form.noindex ? 'Adds noindex and leaves the post out of the sitemap. It stays public by link' : 'Search engines can index this post'"
+          class="mb-0"
+        />
       </div>
     </template>
   </UiCard>

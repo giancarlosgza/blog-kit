@@ -100,7 +100,7 @@ const normalizedLoading = computed<boolean | undefined>(() => props.isLoading ??
     <template #cell-title="{ item }">
       <NuxtLink
         :to="`/posts/${item.uuid}`"
-        class="review-post"
+        class="review-post undecorated"
         :style="{ '--_review-post-color': item.color || undefined }"
       >
         <img

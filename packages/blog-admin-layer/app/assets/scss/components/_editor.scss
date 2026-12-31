@@ -3,7 +3,7 @@
   .rich-editor {
     min-inline-size: 0;
     border: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
-    border-radius: var(--cffy-radius-md);
+    border-radius: var(--cffy-shape-field);
     overflow: clip;
   }
 
@@ -32,7 +32,7 @@
     padding: var(--cffy-space-8);
     background-color: var(--cffy-surface-body-pane);
     border-bottom: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
-    transition: background-color 200ms var(--cffy-ease-decelerate), box-shadow 200ms var(--cffy-ease-decelerate);
+    transition: background-color var(--cffy-duration-200) var(--cffy-ease-decelerate), box-shadow var(--cffy-duration-200) var(--cffy-ease-decelerate);
 
     & > .rich-editor-divider {
       --cffy-divider-spacing: 0;
@@ -58,7 +58,7 @@
       --prose-spacing-md: 2rem;
 
       min-height: 320px;
-      padding: 1.25rem 1.4rem;
+      padding: var(--cffy-space-20) 1.4rem;
       outline: none;
       overflow-wrap: anywhere;
     }
@@ -98,14 +98,14 @@
       padding-inline-start: var(--prose-spacing-sm);
       background-color: color-mix(in srgb, var(--cffy-muted-base-fixed) 10%, transparent 90%);
       border-left: var(--cffy-border-width-md) solid var(--cffy-muted-a10);
-      border-radius: 0 var(--cffy-radius-lg) var(--cffy-radius-lg) 0;
+      border-radius: 0 var(--cffy-shape-container) var(--cffy-shape-container) 0;
       margin-block: var(--prose-spacing-md);
     }
 
     & pre {
       background: color-mix(in srgb, currentColor 8%, transparent);
-      padding: 1rem;
-      border-radius: 10px;
+      padding: var(--cffy-space-16);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       font-family: var(--cffy-font-code, monospace);
       overflow-x: auto;
     }
@@ -115,7 +115,7 @@
   .widget-node {
     background: color-mix(in srgb, var(--cffy-primary-base-fixed) 5%, transparent 95%);
     border: var(--cffy-border-width-sm) solid var(--cffy-primary-a10);
-    border-radius: var(--cffy-radius-md);
+    border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
     padding: var(--cffy-space-14) var(--cffy-space-16);
     margin: var(--cffy-space-16) 0;
 
@@ -154,19 +154,19 @@
     & .widget-node-sample,
     & .widget-node-swatches {
       flex: 0 0 auto;
-      height: 2rem;
-      border-radius: var(--cffy-radius-sm);
+      height: var(--cffy-space-32);
+      border-radius: min(var(--cffy-radius-sm), var(--cffy-shape-container));
       box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cffy-on-background) 12%, transparent);
     }
 
     & .widget-node-gradient {
-      width: 6rem;
+      width: var(--cffy-space-96);
     }
 
     & .widget-node-sample {
       display: grid;
       place-items: center;
-      width: 3rem;
+      width: var(--cffy-space-48);
       font-weight: var(--cffy-fw-600);
     }
 
@@ -175,7 +175,7 @@
       overflow: hidden;
 
       & span {
-        width: 1.25rem;
+        width: var(--cffy-space-20);
         height: 100%;
       }
     }

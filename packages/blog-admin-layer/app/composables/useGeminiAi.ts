@@ -1,8 +1,6 @@
 import type { IModelGroup } from '#admin/shared/models/gemini'
 
-/**
- * Shared Gemini AI configuration and model initialization
- */
+/** Gemini models offered in the admin. */
 export function useGeminiAi() {
   const models: IModelGroup[] = [
     {

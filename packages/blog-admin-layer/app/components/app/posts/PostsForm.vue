@@ -341,6 +341,7 @@ function removeTag(tag: string) {
                 size="sm"
                 label="Featured on the blog home"
                 variant="switch"
+                :caption="featuredHint"
                 class="mb-0"
               />
               <UiInputText
@@ -356,9 +357,6 @@ function removeTag(tag: string) {
                 class="mb-0"
                 @update:model-value="form.featuredOrder = toOrderValue($event)"
               />
-              <p class="fs-3xs text-muted mb-0">
-                {{ featuredHint }}
-              </p>
             </div>
           </div>
         </template>
@@ -374,21 +372,20 @@ function removeTag(tag: string) {
           />
         </template>
         <template #body>
-          <div class="d-grid gap-2">
-            <UiInputSelect
-              id="author"
-              v-model="form.authorId"
-              :options="authorList"
-              option-label="name"
-              option-value="id"
-              label="Author"
-              placeholder="Select an author"
-              size="sm"
-              class="mb-0"
-            />
-            <p
+          <UiInputSelect
+            id="author"
+            v-model="form.authorId"
+            :options="authorList"
+            option-label="name"
+            option-value="id"
+            label="Author"
+            placeholder="Select an author"
+            size="sm"
+            class="mb-0"
+          >
+            <template
               v-if="form.authorUuid && !selectedAuthor"
-              class="fs-3xs text-muted mb-0"
+              #caption
             >
               Saved author “{{ form.authorName }}” isn’t in the authors list,
               <NuxtLink
@@ -397,8 +394,8 @@ function removeTag(tag: string) {
               >
                 manage authors
               </NuxtLink>
-            </p>
-          </div>
+            </template>
+          </UiInputSelect>
         </template>
       </UiCard>
 

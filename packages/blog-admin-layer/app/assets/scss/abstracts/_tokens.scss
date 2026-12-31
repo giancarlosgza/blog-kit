@@ -2,9 +2,14 @@
 @layer abstracts.tokens {
   :where(:root) {
     --cffy-outline-layout: transparent;
+    --cffy-btn-radius: var(--cffy-radius-full);
+    --cffy-chip-radius: var(--cffy-radius-full);
     --frosted-glass-shadow: inset 0 0 .5625rem 0 color-mix(in oklab, var(--cffy-color-brand-white-500) 25%, transparent);
-    --corner-radius-large: 18px;
-    --corner-radius-card: 25px;
+    --admin-editor-aside-width: 22.75rem;
+    --admin-side-sheet-width: 26.25rem;
+    --admin-sticky-top: 5rem;
+    --corner-radius-large: min(calc(var(--cffy-shape-container) * 1.5), 2.25rem);
+    --corner-radius-card: min(calc(var(--cffy-shape-container) * 25 / 12), 2.25rem);
     --corner-radius-card-increased: calc(var(--corner-radius-card) * 1.85);
   }
 

@@ -34,6 +34,7 @@ const { user, error, loading, isBusy, redirectTo, signInWithGoogle, signInWithEm
 /** Data */
 const email = ref<string>('')
 const password = ref<string>('')
+const isEmailOpen = ref<boolean>(false)
 
 const emailId = useId()
 const passwordId = useId()
@@ -45,6 +46,12 @@ const redirectLabel = computed<string>(() => redirectTo.value?.split('?')[0] ?? 
 const canSignInEmail = computed<boolean>(() => !!email.value.trim() && !!password.value && !isBusy.value)
 
 /** Methods */
+async function openEmailForm() {
+  isEmailOpen.value = true
+  await nextTick()
+  document.getElementById(emailId)?.focus()
+}
+
 function submitEmail() {
   if (canSignInEmail.value)
     signInWithEmail(email.value, password.value)
@@ -105,29 +112,46 @@ function submitEmail() {
 
       <!-- Login methods -->
       <template v-else>
-        <UiButton
-          variant="outline"
-          text="Continue with Google"
-          :loading="loading === 'google'"
-          :disabled="isBusy"
-          size="lg"
-          fluid
-          rounded
-          @click="signInWithGoogle"
-        >
-          <template #icon>
-            <UiIconSvg
-              :content="getBrandIcon('google')"
-              :size="16"
-            />
-          </template>
-        </UiButton>
+        <div class="auth-card-methods">
+          <UiButton
+            variant="filled"
+            text="Continue with Google"
+            :loading="loading === 'google'"
+            :disabled="isBusy"
+            size="lg"
+            fluid
+            rounded
+            @click="signInWithGoogle"
+          >
+            <template #icon>
+              <span class="auth-card-google">
+                <UiIconSvg
+                  :content="getBrandIcon('google')"
+                  :size="16"
+                />
+              </span>
+            </template>
+          </UiButton>
+          <UiButton
+            v-if="!isEmailOpen"
+            variant="outline"
+            text="Use email and password"
+            :disabled="isBusy"
+            size="lg"
+            fluid
+            rounded
+            @click="openEmailForm"
+          />
+        </div>
 
-        <p class="subtitle-2 text-muted text-decoration-side-lines mb-0">
+        <p
+          v-if="isEmailOpen"
+          class="subtitle-2 text-muted text-decoration-side-lines mb-0"
+        >
           or
         </p>
-
         <form
+          v-if="isEmailOpen"
           class="auth-card-form"
           action="#"
           aria-label="Email and password sign-in"
@@ -162,40 +186,41 @@ function submitEmail() {
         </form>
       </template>
 
-      <p class="subtitle-2 text-muted mb-0">
+      <p class="auth-card-notice subtitle-2 text-muted mb-0">
         {{ login.staffNotice }}
       </p>
-
-      <div class="auth-card-footer">
-        <span class="caption">© {{ currentYear }} {{ organization }}</span>
-        <a
-          v-if="blogUrl"
-          :href="blogUrl"
-          class="caption"
-          target="_blank"
-          rel="noopener"
-        >
-          Go to the blog
-        </a>
-        <a
-          v-if="legal.termsUrl"
-          :href="legal.termsUrl"
-          class="caption"
-          target="_blank"
-          rel="noopener"
-        >
-          Terms
-        </a>
-        <a
-          v-if="legal.privacyUrl"
-          :href="legal.privacyUrl"
-          class="caption"
-          target="_blank"
-          rel="noopener"
-        >
-          Privacy
-        </a>
-      </div>
     </section>
+
+    <!-- Footer -->
+    <div class="auth-footer">
+      <span class="caption">© {{ currentYear }} {{ organization }}</span>
+      <a
+        v-if="blogUrl"
+        :href="blogUrl"
+        class="caption"
+        target="_blank"
+        rel="noopener"
+      >
+        Go to the blog
+      </a>
+      <a
+        v-if="legal.termsUrl"
+        :href="legal.termsUrl"
+        class="caption"
+        target="_blank"
+        rel="noopener"
+      >
+        Terms
+      </a>
+      <a
+        v-if="legal.privacyUrl"
+        :href="legal.privacyUrl"
+        class="caption"
+        target="_blank"
+        rel="noopener"
+      >
+        Privacy
+      </a>
+    </div>
   </div>
 </template>
