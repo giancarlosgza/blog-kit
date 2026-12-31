@@ -175,16 +175,17 @@ async function answer(approve: boolean) {
           You can revoke this access at any time from your Account page.
         </p>
       </template>
-
-      <div class="auth-card-footer">
-        <span class="caption">© {{ currentYear }} {{ organization }}</span>
-        <NuxtLink
-          to="/"
-          class="caption"
-        >
-          Go to the admin
-        </NuxtLink>
-      </div>
     </section>
+
+    <!-- Footer -->
+    <div class="auth-footer">
+      <span class="caption">© {{ currentYear }} {{ organization }}</span>
+      <NuxtLink
+        to="/"
+        class="caption"
+      >
+        Go to the admin
+      </NuxtLink>
+    </div>
   </div>
 </template>

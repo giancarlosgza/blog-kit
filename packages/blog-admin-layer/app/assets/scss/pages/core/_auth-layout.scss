@@ -5,9 +5,11 @@
 
   .auth-page {
     display: grid;
+    grid-template-rows: 1fr auto;
     justify-items: center;
+    gap: var(--cffy-space-16);
     min-block-size: 100dvh;
-    padding: var(--cffy-space-24) var(--cffy-space-16);
+    padding: var(--cffy-space-24) var(--cffy-space-16) var(--cffy-space-16);
   }
 
   .auth-card {
@@ -15,7 +17,7 @@
 
     display: flex;
     flex-direction: column;
-    gap: var(--cffy-space-20);
+    gap: var(--cffy-space-24);
     align-self: center;
     inline-size: 100%;
     max-inline-size: var(--_card-max-width);
@@ -42,17 +44,37 @@
       gap: var(--cffy-space-12);
     }
 
-    & .auth-card-footer {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--cffy-space-8) var(--cffy-space-16);
-      color: var(--cffy-muted-a10);
+    & .auth-card-methods {
+      display: grid;
+      gap: var(--cffy-space-12);
+    }
 
-      & a {
-        color: inherit;
-        line-height: inherit;
-      }
+    // Google's mark needs a white ground on any button color
+    & .auth-card-google {
+      display: grid;
+      place-items: center;
+      padding: var(--cffy-space-4);
+      border-radius: var(--cffy-radius-full);
+      background-color: var(--cffy-color-brand-white-500);
+    }
+
+    & .auth-card-notice {
+      padding-block-start: var(--cffy-space-20);
+      border-block-start: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
+    }
+  }
+
+  .auth-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cffy-space-8) var(--cffy-space-16);
+    color: var(--cffy-muted-a10);
+
+    & a {
+      color: inherit;
+      line-height: inherit;
     }
   }
 

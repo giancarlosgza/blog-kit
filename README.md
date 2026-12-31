@@ -119,6 +119,9 @@ control role doesn't reach them. Set both to `var(--cffy-shape-control)` on `:ro
   [Restyling the corners](#restyling-the-corners).
 - The admin's buttons and chips are fully rounded by default. Set `--cffy-btn-radius` and `--cffy-chip-radius`
   on `:root` to change them.
+- The login page shows Google first and opens the email form on request. The footer of the login and app approval
+  pages moved below the card, so a custom page that used `.auth-card-footer` should put `.auth-footer` after
+  `.auth-card`.
 
 ### Upgrading a site to 0.5.0
 - The layers need Nuxt 4.6.1 or later and Node 24.15 or later (`@nuxtjs/robots` 7, `@nuxtjs/sitemap` 9 and
