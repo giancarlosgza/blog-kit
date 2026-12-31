@@ -88,6 +88,11 @@ repository `blog-kit`, workflow `publish.yml`, environment `Development` and the
 permission. The `Development` environment must exist in the repository settings; it needs no secrets.
 `pnpm publish:layers` (with `npm login`) still works from a local checkout.
 
+### Upgrading a site to the next release
+- `/api/blog/*` returns only the documented fields of posts, authors, tags, series and settings. Post review
+  data (`status`, `publishAt`, `review`) and `imagePath` are gone, and so are custom fields a site stored in
+  those documents.
+
 ### Upgrading a site to 0.5.0
 - The layers need Nuxt 4.6.1 or later and Node 24.15 or later (`@nuxtjs/robots` 7, `@nuxtjs/sitemap` 9 and
   `nuxt-og-image` 7, which move to Site Config 5).

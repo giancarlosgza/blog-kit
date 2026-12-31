@@ -16,6 +16,7 @@ import {
   toPost,
   toPublishedPost,
   toPublishedPosts,
+  toSeries,
   toSettings,
   toTag
 } from '../../server/utils/blog-data'
@@ -75,7 +76,20 @@ describe('document mappers', () => {
     const post = toPost('p', { title: 'T', isPublished: true, createdAt: new Timestamp(10, 0), updatedAt: 1_700_000_000_000 })
     expect(post.createdAt).toBe(10_000)
     expect(post.updatedAt).toBe(1_700_000_000_000)
-    expect(toSettings({ blogName: 'Colorffy', updatedAt: new Timestamp(2, 0) })).toEqual({ blogName: 'Colorffy', updatedAt: 2_000 })
+    expect(toAuthor('uid-1', { name: 'A', updatedAt: new Timestamp(2, 0) }).updatedAt).toBe(2_000)
+  })
+
+  it('keeps the review workflow and unknown fields out of a live post', () => {
+    const review = { round: 1, note: 'Internal note', submittedBy: { uid: 'uid-2', name: 'Editor' } }
+    const data = { title: 'T', isPublished: true, status: 'review', publishAt: 1, review, imagePath: 'covers/a.png', internal: 'x' }
+    expect(toPublishedPost('p', data)).toEqual({ id: 'p', title: 'T', isPublished: true })
+  })
+
+  it('returns only the public fields of the other documents', () => {
+    expect(toAuthor('uid-1', { name: 'A', email: 'a@example.test' })).toEqual({ id: 'uid-1', name: 'A' })
+    expect(toTag('CSS', { name: 'CSS', internal: 'x' })).toEqual({ id: 'CSS', name: 'CSS' })
+    expect(toSeries('s', { name: 'S', internal: 'x' })).toEqual({ id: 's', name: 'S', slug: 's' })
+    expect(toSettings({ blogName: 'Blog', apiKey: 'x' })).toEqual({ blogName: 'Blog' })
   })
 })
 
