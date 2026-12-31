@@ -155,20 +155,20 @@ function handleSignOut(): void {
           />
         </UiNavbarItem>
         <UiNavbarItem class="avatar-link">
-          <span
+          <button
+            type="button"
             class="nav-link mx-2"
-            role="button"
             title="Quick Actions"
             aria-label="Open quick actions menu"
+            aria-haspopup="menu"
+            :aria-expanded="isMenuSuggestionsActive"
             @click="toggleMenuSuggestions(); closeMenu()"
           >
-            <span>
-              <UiIconMaterial
-                icon-code="&#xf3dd;"
-                class="fs-lg text-on-body"
-              />
-            </span>
-          </span>
+            <UiIconMaterial
+              icon-code="&#xf3dd;"
+              class="fs-lg text-on-body"
+            />
+          </button>
         </UiNavbarItem>
         <UiNavbarItem class="avatar-link">
           <UiNavbarAvatar
