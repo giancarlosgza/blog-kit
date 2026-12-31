@@ -145,12 +145,10 @@ defineExpose({
             :minute-step="60"
             :min="minPublishDate"
             size="sm"
+            :caption="preview"
             class="mb-0"
             :error-messages="errorMessage ? [errorMessage] : []"
           />
-          <p class="fs-3xs text-muted mb-0">
-            {{ preview }}
-          </p>
         </div>
       </div>
     </template>

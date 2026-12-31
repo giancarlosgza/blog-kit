@@ -124,19 +124,18 @@ defineExpose({
             @update:model-value="selectFolder"
           />
         </section>
-        <div class="d-grid gap-2">
-          <UiInputText
-            id="media-upload-subfolder"
-            v-model="subfolder"
-            label="Subfolder"
-            placeholder="misc"
-            size="sm"
-            class="mb-0"
-          />
-          <p class="fs-3xs text-muted mb-0">
+        <UiInputText
+          id="media-upload-subfolder"
+          v-model="subfolder"
+          label="Subfolder"
+          placeholder="misc"
+          size="sm"
+          class="mb-0"
+        >
+          <template #caption>
             Saved to <span class="font-code">{{ targetPath }}/</span>
-          </p>
-        </div>
+          </template>
+        </UiInputText>
         <UiInputFile
           id="media-upload-file"
           v-model="file"

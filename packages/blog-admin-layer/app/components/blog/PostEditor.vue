@@ -378,12 +378,10 @@ async function onImageSelected(event: Event) {
           placeholder="Ex. https://example.com"
           type="url"
           size="sm"
-          class="mb-2"
+          caption="Leave empty to remove the link"
+          class="mb-0"
           @keydown.enter.prevent="confirmLink"
         />
-        <p class="fs-3xs text-muted mb-0">
-          Leave empty to remove the link
-        </p>
       </template>
       <template #footer>
         <UiButton

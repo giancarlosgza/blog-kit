@@ -155,18 +155,14 @@ defineExpose({
             :disabled="isEditing"
             required
           />
-          <div class="d-grid gap-2">
-            <UiInputText
-              id="tag-slug"
-              v-model="formSlug"
-              label="Slug"
-              placeholder="Ex. css, design"
-              class="mb-0"
-            />
-            <p class="fs-3xs text-muted mb-0">
-              {{ isEditing ? 'The name is the document ID and cannot be changed' : 'Generated from the name until edited' }}
-            </p>
-          </div>
+          <UiInputText
+            id="tag-slug"
+            v-model="formSlug"
+            label="Slug"
+            placeholder="Ex. css, design"
+            :caption="isEditing ? 'The name is the document ID and cannot be changed' : 'Generated from the name until edited'"
+            class="mb-0"
+          />
         </form>
       </section>
     </template>

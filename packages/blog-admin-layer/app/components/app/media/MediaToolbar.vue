@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { IChipOption } from '@colorffy/ui'
 import type { MediaSort, MediaUsageFilter, MediaView } from '#admin/app/utils/media-filters'
-import { breakpointsBootstrapV5, useBreakpoints, useMounted, watchDebounced } from '@vueuse/core'
+import { watchDebounced } from '@vueuse/core'
 import { DEFAULT_MEDIA_SORT, DEFAULT_MEDIA_VIEW, MEDIA_SORT_OPTIONS } from '#admin/app/utils/media-filters'
 
 /** Interfaces */
@@ -30,11 +30,8 @@ const usageQueryKeyword = defineModel<MediaUsageFilter | null>('usageQueryKeywor
 const sortByQueryKeyword = defineModel<MediaSort>('sortByQueryKeyword', { default: DEFAULT_MEDIA_SORT })
 const viewQueryKeyword = defineModel<MediaView>('viewQueryKeyword', { default: DEFAULT_MEDIA_VIEW })
 
-/** Breakpoints */
-const breakpoints = useBreakpoints(breakpointsBootstrapV5)
-const isMounted = useMounted()
-const isSmallScreen = breakpoints.smallerOrEqual('sm')
-const isMobile = computed<boolean>(() => isMounted.value && isSmallScreen.value)
+/** Composables */
+const { isMobile } = useAppBreakpoints()
 
 /** Data */
 const localSearchQuery = ref<string | null>(searchQueryKeyword.value)

@@ -122,22 +122,18 @@ function removeKeyword(keyword: string) {
                 @remove="removeKeyword"
               />
             </div>
-            <div class="d-grid gap-2">
-              <UiInputText
-                id="blog-url"
-                v-model="form.blogURL"
-                label="Blog URL"
-                type="url"
-                placeholder="https://blog.example.com"
-                size="sm"
-                :error-messages="props.errors['blog-url']"
-                class="mb-0"
-                required
-              />
-              <p class="fs-3xs text-muted mb-0">
-                Public address used for canonical links and sharing
-              </p>
-            </div>
+            <UiInputText
+              id="blog-url"
+              v-model="form.blogURL"
+              label="Blog URL"
+              type="url"
+              placeholder="https://blog.example.com"
+              size="sm"
+              :error-messages="props.errors['blog-url']"
+              caption="Public address used for canonical links and sharing"
+              class="mb-0"
+              required
+            />
           </div>
         </template>
       </UiCard>

@@ -128,15 +128,10 @@ function partNumber(part: ISeriesPartPreview): string {
             label="Series"
             placeholder="Not in a series"
             size="sm"
+            :caption="form.seriesSlug && !matchedSeries ? `Saved series “${form.seriesSlug}” isn’t in the series list` : null"
             class="mb-0"
             @update:model-value="onSelectSeries"
           />
-          <p
-            v-if="form.seriesSlug && !matchedSeries"
-            class="fs-3xs text-muted mb-0"
-          >
-            Saved series “{{ form.seriesSlug }}” isn’t in the series list
-          </p>
           <div>
             <UiButton
               variant="text"
@@ -153,19 +148,15 @@ function partNumber(part: ISeriesPartPreview): string {
 
         <!-- New -->
         <template v-else>
-          <div class="d-grid gap-2">
-            <UiInputText
-              id="series-name"
-              v-model="form.newSeriesName"
-              label="Series name"
-              placeholder="Ex. Color theory basics"
-              size="sm"
-              class="mb-0"
-            />
-            <p class="fs-3xs text-muted text-break mb-0">
-              {{ newSeriesHint }}
-            </p>
-          </div>
+          <UiInputText
+            id="series-name"
+            v-model="form.newSeriesName"
+            label="Series name"
+            placeholder="Ex. Color theory basics"
+            size="sm"
+            :caption="newSeriesHint"
+            class="mb-0"
+          />
           <UiInputTextarea
             v-if="!matchedSeries"
             id="series-description"
@@ -202,12 +193,10 @@ function partNumber(part: ISeriesPartPreview): string {
               :min="1"
               size="sm"
               :error-messages="orderErrors"
+              :caption="partLabel"
               class="mb-0"
               @update:model-value="onOrderInput"
             />
-            <p class="fs-3xs text-muted mb-0">
-              {{ partLabel }}
-            </p>
             <p
               v-if="duplicatePart"
               class="fs-3xs text-warning mb-0"
@@ -221,8 +210,14 @@ function partNumber(part: ISeriesPartPreview): string {
             role="status"
             aria-label="Loading series parts"
           >
-            <div class="skeleton skeleton-ai-generation col-10" />
-            <div class="skeleton skeleton-ai-generation col-8" />
+            <UiBaseSkeleton
+              size="sm"
+              width="80%"
+            />
+            <UiBaseSkeleton
+              size="sm"
+              width="65%"
+            />
           </div>
           <div
             v-else-if="preview.length > 1"
