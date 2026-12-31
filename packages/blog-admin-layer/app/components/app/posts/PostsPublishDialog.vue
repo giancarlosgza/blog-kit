@@ -118,7 +118,7 @@ defineExpose({
           :tabs="modeOptions"
           :active-tab="mode"
           fluid
-          pill-tabs
+          variant="pills"
           @update:active-tab="selectMode"
         />
         <p

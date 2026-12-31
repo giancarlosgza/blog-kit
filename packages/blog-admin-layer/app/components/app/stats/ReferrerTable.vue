@@ -123,7 +123,7 @@ function sanitizeVisitors(value: number | null | undefined): number {
           v-else
           title="No referrer data"
           subtitle="Breakdown data will appear once visitors arrive from external sites."
-          use-custom-icon
+          icon-code="&#xe26b;"
         />
       </div>
     </template>

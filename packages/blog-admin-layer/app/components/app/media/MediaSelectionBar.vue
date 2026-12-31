@@ -44,6 +44,7 @@ const deleteLabel = computed<string>(() => props.deletableCount && props.deletab
         variant="text"
         size="sm"
         icon
+        rounded
         title="Copy URLs"
         aria-label="Copy URLs"
         custom-class="text-white"
@@ -70,6 +71,7 @@ const deleteLabel = computed<string>(() => props.deletableCount && props.deletab
       <UiButton
         variant="text"
         icon
+        rounded
         size="sm"
         custom-class="text-white"
         aria-label="Clear selection"

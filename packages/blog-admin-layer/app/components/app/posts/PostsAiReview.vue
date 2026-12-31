@@ -8,7 +8,7 @@ const props = defineProps<{
 }>()
 
 /** Composables */
-const { review, loadingState, applyReview, dismissReview } = usePostAi()
+const { review, applyReview, dismissReview } = usePostAi()
 
 /** Data */
 const selection = ref<IPostAiReviewSelection>({ title: true, excerpt: true, tags: true })
@@ -30,7 +30,7 @@ watch(review, () => {
 
 <template>
   <UiCard
-    v-if="review || loadingState.smartFill"
+    v-if="review"
     variant="pane"
   >
     <template #header>
@@ -45,11 +45,11 @@ watch(review, () => {
           </p>
         </div>
         <UiButtonTooltip
-          v-if="review"
           id="smart-fill-dismiss"
           variant="text"
           size="sm"
           icon
+          rounded
           tooltip-text="Discard smart fill"
           @click="dismissReview"
         >
@@ -60,24 +60,7 @@ watch(review, () => {
       </div>
     </template>
     <template #body>
-      <!-- Loading -->
-      <div
-        v-if="loadingState.smartFill"
-        class="d-grid gap-3"
-        role="status"
-        aria-label="Smart fill is being generated"
-      >
-        <div class="skeleton skeleton-ai-generation col-8" />
-        <div class="skeleton skeleton-ai-generation col-12" />
-        <div class="skeleton skeleton-ai-generation col-12" />
-        <div class="skeleton skeleton-ai-generation col-6" />
-      </div>
-
-      <!-- Review -->
-      <div
-        v-else-if="review"
-        class="d-grid gap-3"
-      >
+      <div class="d-grid gap-3">
         <div
           v-if="review.title"
           class="ai-panel d-grid gap-2 p-2"

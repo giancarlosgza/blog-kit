@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { IFirestoreDateValue } from '@giancarlosgza/blog-core'
 import type { PostAnalyticsMetricKey } from '#admin/shared/types/stats/post'
+import type { DeltaTone } from '#admin/shared/utils/post-analytics'
 import { toMillis } from '#admin/app/utils/post-filters'
 import { deltaTone, formatDelta, isPostAnalyticsRange, plausiblePageUrl, POST_ANALYTICS_RANGES } from '#admin/shared/utils/post-analytics'
 
@@ -15,7 +16,7 @@ interface IMetricTile {
   label: string
   value: string
   delta: string
-  tone: string
+  tone: DeltaTone
 }
 
 /** Props */
@@ -221,7 +222,8 @@ function formatMetric(key: PostAnalyticsMetricKey, value: number | null): string
               <span>{{ tile.value }}</span>
               <UiBadge
                 v-if="tile.delta"
-                :variant="`tonal tonal-${tile.tone}`"
+                variant="tonal"
+                :color="tile.tone"
                 size="sm"
                 :text="tile.delta"
               />

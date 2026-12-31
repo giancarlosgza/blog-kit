@@ -50,10 +50,11 @@ onBeforeUnmount(() => {
       >
         <div class="pwa-content">
           <div>
-            <UiIconMaterial
+            <UiIconTile
               :icon-code="$pwa?.offlineReady ? '&#xe86c;' : '&#xf000;'"
-              :class="{ 'text-success': $pwa?.offlineReady }"
-              class="icon-wrap icon-wrap-xs fs-base text-on-body bg-success-fixed bg-opacity-20"
+              color="success"
+              size="xs"
+              rounded
             />
           </div>
           <div class="pwa-content-text-wrapper">

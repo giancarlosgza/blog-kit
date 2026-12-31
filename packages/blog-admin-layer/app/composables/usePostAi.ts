@@ -95,7 +95,7 @@ function createPostAi(form: Ref<IPostEditorForm>, body: Ref<string>, tags: Maybe
   const systemInstruction = editorInstruction(blog, audience)
   const improveSystemInstruction = improveInstruction(blog, audience)
   const { models } = useGeminiAi()
-  const { isLoading, loadingState, error, errorSafetyRating, resetErrors, generateAiText, generateAiJson, runTask } = useGeminiPrompt(['title', 'excerpt', 'tags', 'improve', 'smartFill', 'seo'])
+  const { isLoading, loadingState, error, errorSafetyRating, resetErrors, thoughtFor, generateAiText, generateAiJson, runTask } = useGeminiPrompt(['title', 'excerpt', 'tags', 'improve', 'smartFill', 'seo'])
 
   const selectedModel = useGeminiModel()
   const failedTask = ref<PostAiTask | null>(null)
@@ -342,6 +342,7 @@ Return {"seoTitle": "...", "seoDescription": "..."}.`
     selectedModel,
     isLoading,
     loadingState,
+    thoughtFor,
     hasTags,
     hasBody,
     currentBodyHtml,

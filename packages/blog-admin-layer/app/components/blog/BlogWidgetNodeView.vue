@@ -40,9 +40,10 @@ function onEdit() {
   >
     <div class="widget-node-head">
       <div class="d-flex align-items-center gap-2">
-        <UiIconMaterial
+        <UiIconTile
           :icon-code="descriptor?.icon || '&#xe1bd;'"
-          class="icon-wrap icon-wrap-sm icon-wrap-outline"
+          variant="outline"
+          size="sm"
         />
         <div>
           <p class="subtitle-2 fw-500 mb-0">

@@ -145,6 +145,7 @@ function handleEditPost(post: IPost): void {
               :to="`/posts/${post.id}`"
               variant="outline"
               icon
+              rounded
               :tooltip-text="`Edit ${post?.title || 'post'}`"
               @click="active = post?.id ?? null"
             >
@@ -156,6 +157,7 @@ function handleEditPost(post: IPost): void {
               :id="`post-${post.id}-actions`"
               variant="outline"
               icon
+              rounded
               tooltip-text="Manage post"
               :is-mobile="isMobile"
             >
@@ -193,7 +195,6 @@ function handleEditPost(post: IPost): void {
       v-else
       title="No posts yet"
       subtitle="Create your first post to get started."
-      use-custom-icon
       icon-code="&#xef42;"
     />
   </div>

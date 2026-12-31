@@ -172,7 +172,6 @@ defineExpose({
         v-else-if="!days.length && !props.errorMessage"
         title="No history yet"
         subtitle="Submits, reviews and publishes show up here"
-        use-custom-icon
         icon-code="&#xe889;"
       />
       <template v-else>

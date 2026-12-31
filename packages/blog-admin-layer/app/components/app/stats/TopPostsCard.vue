@@ -122,7 +122,6 @@ function selectRange(value: string | string[] | null): void {
           v-else-if="!rows.length"
           title="No post views yet"
           subtitle="Published posts show up here once readers visit them."
-          use-custom-icon
           icon-code="&#xef42;"
         />
 
@@ -165,7 +164,8 @@ function selectRange(value: string | string[] | null): void {
                 <span class="font-code fs-3xs">{{ post.viewsLabel }}</span>
                 <UiBadge
                   v-if="post.delta"
-                  :variant="`tonal tonal-${post.tone}`"
+                  variant="tonal"
+                  :color="post.tone"
                   size="sm"
                   :text="post.delta"
                 />

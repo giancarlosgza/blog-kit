@@ -46,7 +46,9 @@ const {
   upload: uploadCover
 } = useImageUpload()
 const {
+  isLoading: isAiLoading,
   loadingState,
+  thoughtFor,
   hasTags,
   errorFor,
   safetyRatingsFor,
@@ -98,15 +100,6 @@ const seoFallback = computed(() => resolvePostSeo({ ...seoSource.value, seoTitle
 const wordCount = computed(() => {
   const text = body.value.replace(/<[^>]+>/g, ' ').trim()
   return text ? text.split(/\s+/).length : 0
-})
-const missingFields = computed(() => {
-  const required: [string, unknown][] = [
-    ['Title', form.value.title?.trim()],
-    ['Excerpt', form.value.shortText?.trim()],
-    ['Author', selectedAuthor.value || form.value.authorName?.trim()],
-    ['Cover', form.value.imageURL]
-  ]
-  return required.filter(([, value]) => !value).map(([label]) => label)
 })
 const seoWarnings = computed(() => {
   const warnings: string[] = []
@@ -162,20 +155,27 @@ function removeTag(tag: string) {
         <template #body>
           <div class="d-grid gap-3">
             <div class="ai-field d-grid gap-2">
-              <UiButtonTooltip
-                id="title-ai"
-                variant="text"
-                size="sm"
-                icon
+              <AppAiStatus
                 class="ai-trigger"
-                tooltip-text="Suggest titles with AI"
+                label="Writing titles"
                 :loading="loadingState.title"
-                @click="suggestTitles"
+                :seconds="thoughtFor('title')"
               >
-                <template #icon>
-                  <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
-                </template>
-              </UiButtonTooltip>
+                <UiButtonTooltip
+                  id="title-ai"
+                  variant="text"
+                  size="sm"
+                  icon
+                  rounded
+                  tooltip-text="Suggest titles with AI"
+                  :disabled="isAiLoading"
+                  @click="suggestTitles"
+                >
+                  <template #icon>
+                    <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
+                  </template>
+                </UiButtonTooltip>
+              </AppAiStatus>
               <UiInputText
                 id="title"
                 v-model="form.title"
@@ -190,27 +190,33 @@ function removeTag(tag: string) {
               />
               <AppAiSuggestionsPanel
                 :suggestions="titleSuggestions"
-                :loading="loadingState.title"
                 title="Title ideas"
                 @apply="applyTitle"
                 @dismiss="dismissTitles"
               />
             </div>
             <div class="ai-field d-grid gap-2">
-              <UiButtonTooltip
-                id="short-text-ai"
-                variant="text"
-                size="sm"
-                icon
+              <AppAiStatus
                 class="ai-trigger"
-                tooltip-text="Suggest excerpts with AI"
+                label="Writing excerpts"
                 :loading="loadingState.excerpt"
-                @click="suggestExcerpts"
+                :seconds="thoughtFor('excerpt')"
               >
-                <template #icon>
-                  <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
-                </template>
-              </UiButtonTooltip>
+                <UiButtonTooltip
+                  id="short-text-ai"
+                  variant="text"
+                  size="sm"
+                  icon
+                  rounded
+                  tooltip-text="Suggest excerpts with AI"
+                  :disabled="isAiLoading"
+                  @click="suggestExcerpts"
+                >
+                  <template #icon>
+                    <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
+                  </template>
+                </UiButtonTooltip>
+              </AppAiStatus>
               <UiInputTextarea
                 id="short-text"
                 v-model="form.shortText"
@@ -226,7 +232,6 @@ function removeTag(tag: string) {
               />
               <AppAiSuggestionsPanel
                 :suggestions="excerptSuggestions"
-                :loading="loadingState.excerpt"
                 title="Excerpt ideas"
                 @apply="applyExcerpt"
                 @dismiss="dismissExcerpts"
@@ -250,17 +255,23 @@ function removeTag(tag: string) {
                 {{ wordCount }} {{ wordCount === 1 ? 'word' : 'words' }}
               </p>
             </div>
-            <UiButton
-              variant="outline"
-              size="sm"
-              text="Improve writing"
+            <AppAiStatus
+              label="Improving the writing"
               :loading="loadingState.improve"
-              @click="improveWriting"
+              :seconds="thoughtFor('improve')"
             >
-              <template #icon>
-                <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
-              </template>
-            </UiButton>
+              <UiButton
+                variant="outline"
+                size="sm"
+                text="Improve writing"
+                :disabled="isAiLoading"
+                @click="improveWriting"
+              >
+                <template #icon>
+                  <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
+                </template>
+              </UiButton>
+            </AppAiStatus>
           </div>
         </template>
         <template #body>
@@ -407,20 +418,27 @@ function removeTag(tag: string) {
               >
                 {{ form.tags.length }} selected
               </p>
-              <UiButtonTooltip
+              <AppAiStatus
                 v-if="hasTags"
-                id="tags-ai"
-                variant="text"
-                size="sm"
-                icon
-                tooltip-text="Suggest tags with AI"
+                label="Matching tags"
                 :loading="loadingState.tags"
-                @click="suggestTags"
+                :seconds="thoughtFor('tags')"
               >
-                <template #icon>
-                  <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
-                </template>
-              </UiButtonTooltip>
+                <UiButtonTooltip
+                  id="tags-ai"
+                  variant="text"
+                  size="sm"
+                  icon
+                  rounded
+                  tooltip-text="Suggest tags with AI"
+                  :disabled="isAiLoading"
+                  @click="suggestTags"
+                >
+                  <template #icon>
+                    <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
+                  </template>
+                </UiButtonTooltip>
+              </AppAiStatus>
             </div>
           </div>
         </template>
@@ -461,15 +479,7 @@ function removeTag(tag: string) {
               :safety-ratings="safetyRatingsFor('tags')"
             />
             <div
-              v-if="loadingState.tags"
-              class="d-grid gap-2"
-              role="status"
-              aria-label="Tags are being matched"
-            >
-              <div class="skeleton skeleton-ai-generation col-8" />
-            </div>
-            <div
-              v-else-if="tagsProposal.length"
+              v-if="tagsProposal.length"
               class="ai-panel d-grid gap-2 p-2"
             >
               <p class="fs-3xs fw-600 ps-1 mb-0">
@@ -612,14 +622,7 @@ function removeTag(tag: string) {
         :fallback="seoFallback"
       />
 
-      <!-- Status -->
-      <UiAlert
-        type="tonal"
-        :variant="missingFields.length ? 'warning' : 'success'"
-        size="sm"
-        :message="missingFields.length ? `Missing: ${missingFields.join(', ')}` : 'Ready to publish'"
-        custom-class="mb-0"
-      />
+      <!-- Warnings -->
       <UiAlert
         v-if="seoWarnings.length"
         type="tonal"

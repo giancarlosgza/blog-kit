@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { IDatatableColumn } from '@colorffy/ui'
 import type { ITag } from '@giancarlosgza/blog-core'
-import { breakpointsBootstrapV5, useBreakpoints } from '@vueuse/core'
 
 /** Interfaces */
 interface IProps {
   tags?: ITag[] | null
   isLoading?: boolean | null
+  caption?: string
+  noMatchesHint?: string | null
 }
 interface ITableItem {
   uuid?: string
@@ -20,7 +20,9 @@ interface ITableItem {
 /** Props */
 const props = withDefaults(defineProps<IProps>(), {
   tags: null,
-  isLoading: null
+  isLoading: null,
+  caption: undefined,
+  noMatchesHint: null
 })
 
 /** Emit */
@@ -30,20 +32,18 @@ const emit = defineEmits<{
 }>()
 
 /** Data */
-const tableColumns: IDatatableColumn[] = [
+const tableColumns = useTableColumns([
   { key: 'uuid', label: 'UUID', hidden: true },
   { key: 'name', label: 'Name' },
   { key: 'slug', label: 'Slug' },
   { key: 'count', label: 'Posts' },
   { key: 'date', label: 'Date' },
-  { key: 'actions', label: 'Actions', sortable: false }
-]
-const breakpoints = useBreakpoints(breakpointsBootstrapV5)
-const isMobile = breakpoints.smallerOrEqual('sm')
+  ACTIONS_COLUMN
+], ['name', 'count'])
 
 /** Composables */
+const { isMobile } = useAppBreakpoints()
 const { blogUrl } = useBlogUrl()
-const { formatDate, formatTitleDate } = useAdminDateFormat()
 
 /** Computed */
 const tableItems = computed<ITableItem[]>(() => {
@@ -75,35 +75,34 @@ function handleViewTag(item: ITag): void {
     :columns="tableColumns"
     :items="tableItems"
     :is-loading="normalizedLoading"
-    :skeleton-rows="10"
-    table-class="table-bordered"
+    variant="transparent"
     sortable column-manager
-    empty-state-title="No tags yet"
-    empty-state-subtitle="Create your first tag to organize posts."
+    :caption="props.caption"
+    :empty-state-title="props.noMatchesHint ? 'No tags match' : 'No tags yet'"
+    :empty-state-subtitle="props.noMatchesHint ?? 'Create your first tag to organize posts.'"
     class="d-grid"
     :toolbar-button="{ variant: 'text' }"
+    @row-click="emit('edit', $event.original)"
   >
     <template #controls>
-      <AppTableSummary :text="`${tableItems.length} tags`" />
+      <slot name="controls" />
     </template>
     <template #cell-uuid="{ item }">
-      <span
-        class="fw-500 text-muted"
-        :title="item.uuid || 'N/A'"
-      >
-        {{ item.uuid }}
-      </span>
+      <span class="text-muted">{{ item.uuid }}</span>
     </template>
     <template #cell-name="{ item }">
-      <span class="d-inline-flex align-items-center gap-2">
-        <UiIconMaterial
-          icon-code="&#xe892;"
-          class="fs-sm bg-muted-fixed bg-opacity-20 initials-avatar mx-0"
-        />
-        <span class="fw-500">
-          {{ item.name }}
-        </span>
-      </span>
+      <AppTableCell
+        :title="item.name || 'Untitled'"
+        is-strong
+      >
+        <template #media>
+          <UiIconTile
+            icon-code="&#xe892;"
+            color="neutral"
+            size="xs"
+          />
+        </template>
+      </AppTableCell>
     </template>
     <template #cell-slug="{ item }">
       <span
@@ -118,69 +117,49 @@ function handleViewTag(item: ITag): void {
       >N/A</span>
     </template>
     <template #cell-count="{ item }">
-      <UiBadge
-        variant="outline"
-        size="sm"
-        :text="`${item.count ?? 0} ${item.count === 1 ? 'post' : 'posts'}`"
-        icon-code="&#xef42;"
-        icon-class="fs-sm text-muted"
+      <AppTableLabel
+        class="tabular-numbers"
+        :text="`${item.count} ${item.count === 1 ? 'post' : 'posts'}`"
+        icon="&#xef42;"
       />
     </template>
     <template #cell-date="{ item }">
-      <span
-        class="text-muted fl-capitalize"
-        :title="formatTitleDate(item.date)"
-      >
-        {{ formatDate(item.date) }}
-      </span>
+      <AppTableDate :date="item.date" />
     </template>
     <template #cell-actions="{ item }">
-      <UiButtonGroup
-        class="flex-nowrap"
-        connected
+      <UiButtonMenu
+        :id="`tag-${item.uuid}-actions`"
+        variant="text"
+        icon
+        rounded
+        placement="bottom-end"
+        :tooltip-text="`${item.name} actions`"
+        :aria-label="`${item.name} actions`"
+        :is-mobile="isMobile"
       >
-        <UiButtonTooltip
-          :id="`tag-${item.uuid}-edit`"
-          variant="chip"
-          text="Edit"
-          tooltip-text="Edit tag"
-          @click="emit('edit', item.original)"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xe3c9;" />
-          </template>
-        </UiButtonTooltip>
-        <UiButtonMenu
-          :id="`tag-${item.uuid}-actions`"
-          variant="chip"
-          icon
-          tooltip-text="View tag actions"
-          :is-mobile="isMobile"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xe5d3;" />
-          </template>
-          <template #menu>
-            <UiButtonMenuItem
-              icon="&#xe3c9;"
-              item-text="Edit"
-              @click="emit('edit', item.original)"
-            />
-            <UiButtonMenuItem
-              icon="&#xe89e;"
-              item-text="Visit on blog"
-              @click="handleViewTag(item.original)"
-            />
-            <UiButtonMenuDivider />
-            <UiButtonMenuItem
-              icon="&#xe872;"
-              :item-text="`Delete ${item.name}`"
-              is-destructive
-              @click="emit('delete', item.original)"
-            />
-          </template>
-        </UiButtonMenu>
-      </UiButtonGroup>
+        <template #icon>
+          <UiIconMaterial icon-code="&#xe5d4;" />
+        </template>
+        <template #menu>
+          <UiButtonMenuItem
+            icon="&#xe3c9;"
+            item-text="Edit"
+            @click="emit('edit', item.original)"
+          />
+          <UiButtonMenuItem
+            icon="&#xe89e;"
+            item-text="Visit on blog"
+            @click="handleViewTag(item.original)"
+          />
+          <UiButtonMenuDivider />
+          <UiButtonMenuItem
+            icon="&#xe872;"
+            :item-text="`Delete ${item.name}`"
+            is-destructive
+            @click="emit('delete', item.original)"
+          />
+        </template>
+      </UiButtonMenu>
     </template>
   </UiDatatable>
 </template>

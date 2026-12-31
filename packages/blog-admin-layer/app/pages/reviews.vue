@@ -237,6 +237,7 @@ async function onCancelSchedule(): Promise<void> {
       <template #body>
         <AppReviewsTable
           :posts="visiblePosts"
+          :caption="formatListCaption('posts', visiblePosts.length, visiblePosts.length)"
           :is-loading="isLoading"
           :busy-slug="busySlug"
           :empty-title="emptyState.title"

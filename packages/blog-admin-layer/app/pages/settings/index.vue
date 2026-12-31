@@ -54,14 +54,13 @@ const {
   loadSettings,
   saveSettings
 } = useBlogSettings()
-
-/** Computed */
-const isFormValid = computed(() => Boolean(
-  form.value.blogName?.trim()
-  && form.value.blogDescription?.trim()
-  && form.value.blogKeywords?.trim()
-  && form.value.blogURL?.trim()
-))
+const { pendingFields, errors, validate } = useFormChecks(() => getSettingsFormChecks(form.value))
+const { changedCount, takeSnapshot, markSaved, discardChanges } = useFormChanges(
+  () => ({ ...form.value }),
+  (saved) => {
+    form.value = saved
+  }
+)
 
 /** Lifecycle */
 onMounted(async () => {
@@ -69,6 +68,7 @@ onMounted(async () => {
     await loadSettings()
     if (settings.value)
       form.value = { ...form.value, ...settings.value }
+    markSaved()
   } catch (err: unknown) {
     error.value = err instanceof Error ? err : new Error('Failed to load settings')
     console.log('Failed to load settings:', err)
@@ -79,13 +79,15 @@ onMounted(async () => {
 
 /** Methods */
 async function onSaveForm() {
-  if (!isFormValid.value || isSaving.value)
+  if (isSaving.value || !validate())
     return
 
   error.value = null
+  const snapshot = takeSnapshot()
 
   try {
-    await saveSettings({ ...form.value })
+    await saveSettings(snapshot)
+    markSaved(snapshot)
     onToastMessage('success', 'Settings saved successfully')
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to save settings'
@@ -102,22 +104,7 @@ async function onSaveForm() {
       title="Settings"
       subtitle="Configure blog name, branding and colors"
       view-transition-name="selected-headline"
-    >
-      <template #actions>
-        <UiButton
-          type="submit"
-          form="settings-form"
-          variant="filled"
-          text="Save settings"
-          :loading="isSaving"
-          :disabled="isFetching || !isFormValid"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xeb60;" />
-          </template>
-        </UiButton>
-      </template>
-    </UiHeaderContent>
+    />
 
     <!-- Loading -->
     <div
@@ -150,14 +137,29 @@ async function onSaveForm() {
       <form
         id="settings-form"
         action="#"
+        novalidate
         @submit.prevent="onSaveForm"
       >
-        <AppSettingsForm v-model:form="form" />
+        <AppSettingsForm
+          v-model:form="form"
+          :errors="errors"
+        />
       </form>
 
       <!-- Connected apps (only when the MCP server is enabled) -->
       <AppConnectionsList scope="all" />
     </div>
+
+    <!-- Save bar -->
+    <AppFormSaveBar
+      v-if="!isFetching"
+      form-id="settings-form"
+      submit-label="Save settings"
+      :pending-fields="pendingFields"
+      :changed-count="changedCount"
+      :is-loading="isSaving"
+      @discard="discardChanges"
+    />
 
     <!-- Toast -->
     <UiAlertToast ref="toast" />

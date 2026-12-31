@@ -1,3 +1,5 @@
+@use '@colorffy/css/scss/abstracts/mixins' as m;
+
 @layer pages {
   .divider.toolbar-divider {
     --cffy-divider-spacing: 0;
@@ -111,6 +113,155 @@
       top: -0.5625rem;
       right: 0;
       z-index: 1;
+    }
+  }
+
+  // AI status
+  .ai-status {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--cffy-control-height-sm);
+
+    & > .ai-status-text {
+      white-space: nowrap;
+
+      &:not(:empty, :last-child) {
+        margin-inline-end: var(--cffy-space-8);
+      }
+    }
+  }
+
+  .ai-dots {
+    --_dot-size: .3125rem;
+    --_dot-gap: .1875rem;
+    --_dot-jump: -.25rem;
+    --_dot-duration: 1.2s;
+    --_dot-delay: .15s;
+
+    display: inline-flex;
+    gap: var(--_dot-gap);
+    vertical-align: middle;
+
+    & > span {
+      inline-size: var(--_dot-size);
+      block-size: var(--_dot-size);
+      border-radius: var(--cffy-radius-full);
+      background: currentColor;
+
+      @media (prefers-reduced-motion: no-preference) {
+        animation: ai-dot-bounce var(--_dot-duration) ease-in-out infinite;
+      }
+
+      &:nth-child(2) {
+        animation-delay: var(--_dot-delay);
+      }
+
+      &:nth-child(3) {
+        animation-delay: calc(var(--_dot-delay) * 2);
+      }
+    }
+
+    @keyframes ai-dot-bounce {
+      0%,
+      60%,
+      100% {
+        opacity: .5;
+        transform: none;
+      }
+
+      30% {
+        opacity: 1;
+        transform: translateY(var(--_dot-jump));
+      }
+    }
+  }
+
+  // Text shimmer
+  .text-shimmer {
+    --_shimmer-base: var(--cffy-muted-a10);
+    --_shimmer-light: var(--cffy-on-background);
+    --_shimmer-duration: 5s;
+    --_shimmer-bleed: .25em;
+
+    // The gradient only paints inside the box, so letter tails need extra room
+    padding-block: var(--_shimmer-bleed);
+    color: var(--_shimmer-base);
+
+    @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+      background: linear-gradient(90deg, var(--_shimmer-base) 30%, var(--_shimmer-light) 50%, var(--_shimmer-base) 70%) 0 0 / 200% 100%;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: skeleton-shimmer var(--_shimmer-duration) infinite linear;
+    }
+  }
+
+  // List search
+  .list-search {
+    --_list-search-width: 17rem;
+
+    inline-size: var(--_list-search-width);
+    max-inline-size: 100%;
+
+    & .form-group {
+      margin-bottom: 0;
+    }
+
+    @include m.media-query(600) {
+      --_list-search-width: 13rem;
+    }
+  }
+
+  // Table cell
+  .table-cell {
+    --_table-cell-min-width: 7rem;
+    --_table-cell-line-gap: .20rem;
+
+    display: flex;
+    align-items: center;
+    gap: var(--cffy-space-12);
+
+    @include m.media-query(600) {
+      --_table-cell-min-width: 4rem;
+    }
+
+    & .img-avatar {
+      flex-shrink: 0;
+    }
+
+    & .table-cell-text {
+      flex: 1;
+      min-inline-size: var(--_table-cell-min-width);
+      overflow-wrap: anywhere;
+      line-height: 1.4;
+      display: grid;
+      gap: var(--_table-cell-line-gap);
+    }
+
+    & :is(.table-cell-title, .table-cell-subtitle) {
+      display: block;
+    }
+
+    & .table-cell-subtitle {
+      color: var(--cffy-muted-a10);
+      font-size: var(--cffy-fs-3xs);
+    }
+
+    & .table-cell-link {
+      color: inherit;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .table-date {
+    display: inline-block;
+    white-space: nowrap;
+
+    &::first-letter {
+      text-transform: uppercase;
     }
   }
 

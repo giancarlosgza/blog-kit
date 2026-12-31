@@ -167,15 +167,17 @@ Site-wide configuration.
 ---
 
 ## 9. `ai_recommendations`
-Saved Gemini runs of the admin's AI recommendations page. **Staff only**.
+Saved chats of the admin's AI recommendations page. **Staff only**.
 
 * **Document ID**: auto ID
 
 | Field Name | Type | Description |
 | :--- | :--- | :--- |
 | `kind` | `string` | Run type (e.g. `recommendations`, `analysis`). |
-| `prompt` | `string` | The prompt that produced the run. |
+| `prompt` | `string` | The first question of the chat. |
 | `model` | `string` | Gemini model used. |
+| `response` | `map` | The answer: `summary`, `items`, `months`, `verdicts`, `gapTags`, `trendTags`. |
+| `turns` | `array` | Follow-up messages, oldest first: `kind`, `prompt`, `model`, `response`, `createdAt`. Missing until the first one. |
 | `pinned` | `array` | Items the staff pinned from the result. |
 | `createdAt` | `Timestamp` | Creation time. |
 

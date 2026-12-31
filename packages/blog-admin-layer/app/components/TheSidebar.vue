@@ -164,6 +164,10 @@ function handleSignOut(): void {
         subtitle="Blog Admin"
         :interactive="false"
       />
+      <UiSidebarToggle
+        :collapsed="sidebarCollapse"
+        @toggle="sidebarCollapse = !sidebarCollapse"
+      />
     </template>
 
     <!-- Body  -->
@@ -193,9 +197,9 @@ function handleSignOut(): void {
             <UiBadge
               :text="String(link.badge)"
               :max="99"
-              variant="tonal tonal-secondary"
+              variant="tonal"
+              color="secondary"
               size="sm"
-              custom-class="sidebar-link-badge"
             />
           </template>
         </UiSidebarLink>
@@ -208,7 +212,16 @@ function handleSignOut(): void {
         v-if="user"
         :title="userName"
         :subtitle="userEmail"
+        placement="right-end"
       >
+        <template #leading>
+          <UiAvatar
+            :src="user.photoURL || undefined"
+            :initials="getInitials(userName)"
+            alt=""
+            size="navbar"
+          />
+        </template>
         <UiButtonMenuItem
           item-text="Account"
           icon="&#xe853;"

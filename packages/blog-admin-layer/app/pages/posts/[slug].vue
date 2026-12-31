@@ -9,7 +9,7 @@ import type { IPostWorkflowResponse } from '#admin/app/composables/usePostWorkfl
 import type { AdminRole } from '#admin/shared/models/admin'
 import { useToast } from '@colorffy/ui'
 import { postFeaturedPayload, postSeriesFormFields, postSeriesPayload } from '#admin/app/utils/post-series'
-import { resolvePostStatus } from '#admin/shared/utils/post-status'
+import { canSubmitForReview, resolvePostStatus } from '#admin/shared/utils/post-status'
 
 /** Head */
 const route = useRoute()
@@ -22,6 +22,7 @@ definePageMeta({
   },
   pageTitle: 'Posts',
   backRoute: '/posts',
+  breadcrumb: 'Edit post',
   middleware: ['auth']
 })
 useSeoMeta({
@@ -126,6 +127,16 @@ const {
 })
 const { createSeries } = providePostSeries()
 providePostAi(form, body, tagList)
+const { pendingFields, validate } = useFormChecks(() => getPostSaveChecks(form.value))
+const { changedCount, takeSnapshot, markSaved, discardChanges } = useFormChanges(
+  () => ({ ...form.value, body: body.value }),
+  ({ body: savedBody, ...savedForm }) => {
+    form.value = savedForm
+    body.value = savedBody
+  }
+)
+
+useBreadcrumbLabel(() => meta.value?.title)
 
 /** Computed */
 const selectedAuthor = computed(() => authorList.value.find(author => author.id === form.value.authorId) ?? null)
@@ -133,12 +144,10 @@ const isFetching = computed(() => isLoading.value || !hasLoaded.value)
 const isPublished = computed(() => !!meta.value?.isPublished)
 const isAdmin = computed(() => adminRole.value === 'admin')
 const status = computed(() => resolvePostStatus(meta.value))
+const missingFields = computed(() => getPostMissingFields(form.value))
 const isBusy = computed(() => isSaving.value || !!workflow.pending.value)
-const submitLabel = computed(() => {
-  if (status.value === 'review')
-    return 'In review'
-  return status.value === 'changes' ? 'Resubmit' : 'Submit for review'
-})
+const canSubmit = computed(() => canSubmitForReview(status.value))
+const submitLabel = computed(() => (status.value === 'changes' ? 'Resubmit' : 'Submit for review'))
 const publishLabel = computed(() => {
   if (status.value === 'review')
     return 'Approve & publish'
@@ -165,6 +174,7 @@ onMounted(async () => {
     if (form.value.authorUuid && authorList.value.some(author => author.id === form.value.authorUuid))
       form.value.authorId = form.value.authorUuid
     body.value = draftHtml.value
+    markSaved()
   } catch (err: unknown) {
     error.value = new Error(err instanceof Error ? err.message : 'Failed to load post')
     console.log('Failed to load post:', err)
@@ -175,13 +185,7 @@ onMounted(async () => {
 
 /** Methods */
 async function persistDraft() {
-  const canonicalURL = form.value.canonicalURL.trim()
-  if (canonicalURL && !isAbsoluteHttpUrl(canonicalURL))
-    throw new Error('Canonical URL must be an absolute http(s) URL.')
-  const ogImageURL = form.value.ogImageURL.trim()
-  if (ogImageURL && !isAbsoluteHttpUrl(ogImageURL))
-    throw new Error('Social image URL must be an absolute http(s) URL.')
-
+  const snapshot = takeSnapshot()
   const tags = [...form.value.tags]
   const title = form.value.title.trim()
   const seo = postSeoPayload(form.value)
@@ -213,13 +217,19 @@ async function persistDraft() {
     ...series.fields,
     ...featured.fields
   }, [...postCoverRemovals(meta.value, form.value.imageURL), ...seo.removed, ...series.removed, ...featured.removed])
-  await saveDraft(body.value)
-  if (form.value.isNewSeries) {
-    Object.assign(form.value, { isNewSeries: false, seriesSlug: series.fields.seriesSlug ?? '', newSeriesName: '', newSeriesDescription: '' })
+  await saveDraft(snapshot.body)
+  if (snapshot.isNewSeries) {
+    const savedSeries = { isNewSeries: false, seriesSlug: series.fields.seriesSlug ?? '', newSeriesName: '', newSeriesDescription: '' }
+    Object.assign(form.value, savedSeries)
+    markSaved({ ...snapshot, ...savedSeries })
     await fetchSeries()
+    return
   }
+  markSaved(snapshot)
 }
 async function onSaveDraft() {
+  if (!meta.value || isBusy.value || !validate())
+    return
   try {
     await persistDraft()
     onToastMessage('success', 'Draft saved')
@@ -228,6 +238,8 @@ async function onSaveDraft() {
   }
 }
 async function runWorkflow(action: () => Promise<IPostWorkflowResponse>, success: string, fallback: string, saveFirst = false): Promise<boolean> {
+  if (saveFirst && !validate())
+    return false
   try {
     if (saveFirst)
       await persistDraft()
@@ -314,10 +326,7 @@ async function openHistory() {
     <!-- Header -->
     <UiHeaderContent
       title="Edit post"
-      :subtitle="`Edit the ${form.title || slug} post`"
-      back-button back-button-label="Go back"
       view-transition-name="selected-headline"
-      @back="navigateTo('/posts')"
     >
       <template #actions>
         <UiButtonGroup>
@@ -328,6 +337,7 @@ async function openHistory() {
             v-if="isPublished"
             variant="text"
             icon
+            rounded
             tooltip-text="View live"
             :href="`${blogUrl}/${slug}`"
             target="_blank"
@@ -338,73 +348,6 @@ async function openHistory() {
             </template>
           </UiButtonTooltip>
           <AppPostsAiToolbar />
-          <UiButtonTooltip
-            variant="outline"
-            tooltip-text="Save draft"
-            icon
-            rounded
-            :disabled="!meta || isBusy"
-            @click="onSaveDraft"
-          >
-            <template #icon>
-              <UiIconMaterial icon-code="&#xe7b3;" />
-            </template>
-          </UiButtonTooltip>
-          <template v-if="isAdmin">
-            <UiButtonGroup connected>
-              <UiButton
-                variant="filled"
-                :text="publishLabel"
-                :loading="workflow.pending.value === 'publish'"
-                :disabled="!meta || isBusy"
-                @click="onPublish"
-              >
-                <template #icon>
-                  <UiIconMaterial icon-code="&#xe2c6;" />
-                </template>
-              </UiButton>
-              <UiButtonMenu
-                id="post-publish-options"
-                variant="filled"
-                icon
-                tooltip-text="More publish options"
-                aria-label="More publish options"
-                :disabled="!meta || isBusy"
-              >
-                <template #icon>
-                  <UiIconMaterial icon-code="&#xe5cf;" />
-                </template>
-                <template #menu>
-                  <UiButtonMenuItem
-                    icon="&#xe8b5;"
-                    :item-text="status === 'scheduled' ? 'Reschedule…' : 'Schedule…'"
-                    :disabled="isPublished"
-                    @click="openSchedule"
-                  />
-                  <template v-if="status === 'review'">
-                    <UiButtonMenuDivider />
-                    <UiButtonMenuItem
-                      icon="&#xe0b9;"
-                      item-text="Request changes"
-                      @click="openRequestChanges"
-                    />
-                  </template>
-                </template>
-              </UiButtonMenu>
-            </UiButtonGroup>
-          </template>
-          <UiButton
-            v-else
-            variant="filled"
-            :text="submitLabel"
-            :loading="workflow.pending.value === 'submit'"
-            :disabled="!meta || isBusy || status === 'review' || status === 'scheduled'"
-            @click="onSubmit()"
-          >
-            <template #icon>
-              <UiIconMaterial icon-code="&#xe163;" />
-            </template>
-          </UiButton>
         </UiButtonGroup>
       </template>
     </UiHeaderContent>
@@ -427,7 +370,7 @@ async function openHistory() {
       v-else-if="meta"
       id="post-form"
       action="#"
-      class="mb-3"
+      novalidate
       @submit.prevent="onSaveDraft"
     >
       <AppPostsForm
@@ -472,9 +415,55 @@ async function openHistory() {
       v-else
       title="Post not found"
       subtitle="It may have been deleted or the link is wrong"
-      use-custom-icon
       icon-code="&#xea76;"
     />
+
+    <!-- Save bar -->
+    <AppFormSaveBar
+      v-if="meta"
+      form-id="post-form"
+      submit-label="Save draft"
+      :options-label="isAdmin ? 'Publish options' : 'Review options'"
+      :pending-fields="pendingFields"
+      :missing-fields="missingFields"
+      :changed-count="changedCount"
+      :is-loading="isSaving"
+      :disabled="!!workflow.pending.value"
+      @discard="discardChanges"
+    >
+      <template
+        v-if="isAdmin || canSubmit"
+        #options
+      >
+        <template v-if="isAdmin">
+          <UiButtonMenuItem
+            icon="&#xe2c6;"
+            :item-text="publishLabel"
+            @click="onPublish"
+          />
+          <UiButtonMenuItem
+            icon="&#xe8b5;"
+            :item-text="status === 'scheduled' ? 'Reschedule…' : 'Schedule…'"
+            :disabled="isPublished"
+            @click="openSchedule"
+          />
+          <template v-if="status === 'review'">
+            <UiButtonMenuDivider />
+            <UiButtonMenuItem
+              icon="&#xe0b9;"
+              item-text="Request changes"
+              @click="openRequestChanges"
+            />
+          </template>
+        </template>
+        <UiButtonMenuItem
+          v-else
+          icon="&#xe163;"
+          :item-text="submitLabel"
+          @click="onSubmit()"
+        />
+      </template>
+    </AppFormSaveBar>
 
     <!-- Dialogs -->
     <AppPostsPublishDialog

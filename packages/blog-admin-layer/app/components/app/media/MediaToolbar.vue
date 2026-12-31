@@ -99,6 +99,7 @@ function selectUsage(value: string | string[] | null): void {
         v-if="props.hasFilterActive"
         variant="text"
         icon
+        rounded
         custom-class="text-neutral"
         size="sm"
         tooltip-text="Clear filters"

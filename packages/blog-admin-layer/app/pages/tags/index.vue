@@ -59,6 +59,11 @@ const {
   orderDirection: 'asc',
   docsLimit: 200
 })
+const { searchQuery, visibleItems, caption, noMatchesHint } = useListSearch(tags, {
+  itemLabel: 'tags',
+  hasMoreDocs,
+  toText: tag => [tag.name, tag.slug].filter(Boolean).join(' ')
+})
 
 /** Computed */
 const selectedTagName = computed(() => selectedTag.value?.name ?? 'this tag')
@@ -160,11 +165,21 @@ async function confirmDelete() {
     >
       <template #body>
         <AppTagsTable
-          :tags="tags"
+          :tags="visibleItems"
+          :caption="caption"
+          :no-matches-hint="noMatchesHint"
           :is-loading="isLoading"
           @edit="openEdit"
           @delete="askDelete"
-        />
+        >
+          <template #controls>
+            <AppListSearch
+              id="tags-search"
+              v-model:search="searchQuery"
+              item-label="tags"
+            />
+          </template>
+        </AppTagsTable>
       </template>
     </UiCard>
 
@@ -185,11 +200,6 @@ async function confirmDelete() {
             <UiIconMaterial :icon-code="!hasMoreDocs ? '&#xea76;' : '&#xe863;'" />
           </template>
         </UiButton>
-      </div>
-      <div class="justify-items-md-end">
-        <p class="subtitle-2 text-muted mb-0">
-          Showing {{ tags?.length }} tags
-        </p>
       </div>
     </div>
 

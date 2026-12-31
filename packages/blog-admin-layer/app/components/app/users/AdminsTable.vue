@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { IDatatableColumn } from '@colorffy/ui'
 import type { AdminRole, IAdmin } from '#admin/shared/models/admin'
-import { breakpointsBootstrapV5, useBreakpoints } from '@vueuse/core'
 
 /** Interfaces */
 interface IProps {
   users?: IAdmin[] | null
   isLoading?: boolean | null
+  caption?: string
+  noMatchesHint?: string | null
   currentUserId?: string | null
 }
 interface IEmits {
@@ -19,6 +19,8 @@ interface IEmits {
 const props = withDefaults(defineProps<IProps>(), {
   users: null,
   isLoading: null,
+  caption: undefined,
+  noMatchesHint: null,
   currentUserId: null
 })
 
@@ -26,19 +28,17 @@ const props = withDefaults(defineProps<IProps>(), {
 const emit = defineEmits<IEmits>()
 
 /** Data */
-const tableColumns: IDatatableColumn[] = [
+const tableColumns = useTableColumns([
   { key: 'uuid', label: 'UUID', hidden: true },
   { key: 'name', label: 'Name' },
   { key: 'email', label: 'Email' },
   { key: 'role', label: 'Role' },
   { key: 'createdAt', label: 'Created At' },
-  { key: 'actions', label: 'Actions', sortable: false }
-]
+  ACTIONS_COLUMN
+], ['name', 'role'])
 
 /** Composables */
-const breakpoints = useBreakpoints(breakpointsBootstrapV5)
-const isMobile = breakpoints.smallerOrEqual('sm')
-const { formatDate, formatTitleDate } = useAdminDateFormat()
+const { isMobile } = useAppBreakpoints()
 
 /** Computed */
 const tableItems = computed(() => {
@@ -73,69 +73,63 @@ function isCurrentUser(userId: string | null | undefined): boolean {
   <UiDatatable
     :columns="tableColumns"
     :items="tableItems"
-    :is-loading="!!isLoading"
-    table-class="table-bordered"
+    :is-loading="!!props.isLoading"
+    variant="transparent"
     sortable column-manager
-    empty-state-title="No users found"
-    empty-state-subtitle="When admins are added, they will appear here."
+    :caption="props.caption"
+    :empty-state-title="props.noMatchesHint ? 'No users match' : 'No users found'"
+    :empty-state-subtitle="props.noMatchesHint ?? 'When admins are added, they will appear here.'"
     class="d-grid"
     :toolbar-button="{ variant: 'text' }"
   >
     <template #controls>
-      <AppTableSummary :text="`${tableItems.length} users`" />
+      <slot name="controls" />
     </template>
     <template #cell-uuid="{ item }">
-      <span
-        class="fw-500 text-muted"
-        :title="item.uuid || 'N/A'"
-      >
-        {{ item.uuid }}
-      </span>
+      <span class="text-muted">{{ item.uuid }}</span>
     </template>
     <template #cell-name="{ item }">
-      <span class="d-inline-flex align-items-center gap-2">
-        <UiAvatar
-          :initials="getInitials(item.name)"
-          :color="item.isAdmin ? 'info' : 'neutral'"
-          variant="tonal"
-          class="mx-0"
-        />
-        <span class="fw-500">
-          {{ item.name || '-' }}
-        </span>
-      </span>
+      <AppTableCell
+        :title="item.name || '-'"
+        is-strong
+      >
+        <template #media>
+          <UiAvatar
+            :initials="getInitials(item.name)"
+            :color="item.isAdmin ? 'info' : 'neutral'"
+            variant="tonal"
+            class="mx-0"
+          />
+        </template>
+      </AppTableCell>
     </template>
     <template #cell-email="{ item }">
       <span class="text-muted">{{ item.email || '-' }}</span>
     </template>
     <template #cell-role="{ item }">
-      <UiBadge
-        variant="outline"
-        size="sm"
+      <AppTableLabel
         :text="item.isAdmin ? 'Admin' : 'Editor'"
-        :icon-code="item.isAdmin ? '&#xef3d;' : '&#xe3c9;'"
+        :icon="item.isAdmin ? '&#xef3d;' : '&#xe3c9;'"
         :icon-class="item.isAdmin ? 'text-info' : 'text-muted'"
       />
     </template>
     <template #cell-createdAt="{ item }">
-      <span
-        class="text-muted fl-capitalize"
-        :title="formatTitleDate(item.createdAt || null)"
-      >
-        {{ formatDate(item.createdAt || null) }}
-      </span>
+      <AppTableDate :date="item.createdAt" />
     </template>
     <template #cell-actions="{ item }">
       <UiButtonMenu
-        variant="chip"
-        tooltip-text="View actions"
+        :id="`user-${item.uuid}-actions`"
+        variant="text"
         icon
+        rounded
+        placement="bottom-end"
+        :tooltip-text="`${item.name || 'User'} actions`"
         :is-mobile="isMobile"
         :disabled="isActionsDisabled"
-        aria-label="User actions"
+        :aria-label="`${item.name || 'User'} actions`"
       >
         <template #icon>
-          <UiIconMaterial icon-code="&#xe5d3;" />
+          <UiIconMaterial icon-code="&#xe5d4;" />
         </template>
         <template #menu>
           <UiButtonMenuItem

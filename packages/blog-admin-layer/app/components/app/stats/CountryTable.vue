@@ -125,7 +125,7 @@ function sanitizeVisitors(value: number | null | undefined): number {
           v-else
           title="No country data"
           subtitle="Country data will appear once visitors arrive."
-          use-custom-icon
+          icon-code="&#xe26b;"
         />
       </div>
     </template>

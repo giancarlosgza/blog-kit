@@ -15,6 +15,7 @@ definePageMeta({
   },
   pageTitle: 'Authors',
   backRoute: '/authors',
+  breadcrumb: 'Edit author',
   middleware: ['auth']
 })
 useSeoMeta({
@@ -59,6 +60,15 @@ const form = ref<IAuthor>({
 const { blogUrl } = useBlogUrl()
 const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
 const { onToastMessage } = useToast(toast)
+const { pendingFields, errors, validate } = useFormChecks(() => getAuthorFormChecks(form.value))
+const { changedCount, takeSnapshot, markSaved, discardChanges } = useFormChanges(
+  () => ({ ...form.value }),
+  (saved) => {
+    form.value = saved
+  }
+)
+
+useBreadcrumbLabel(() => author.value?.name)
 
 /** Computed */
 const trimmedName = computed(() => form.value.name.trim())
@@ -80,6 +90,7 @@ onMounted(async () => {
       description: data.description ?? '',
       profileLink: data.profileLink ?? ''
     }
+    markSaved()
   } catch (err: unknown) {
     error.value = err instanceof Error ? err : new Error('Failed to load author')
     console.log('Failed to load author:', err)
@@ -94,11 +105,12 @@ async function onUpdateForm() {
     onToastMessage('warning', 'Invalid author selected')
     return
   }
-  if (!trimmedName.value || isLoading.value)
+  if (isLoading.value || !validate())
     return
 
   isLoading.value = true
   error.value = null
+  const snapshot = takeSnapshot()
 
   try {
     const payload: IAuthor = {
@@ -113,6 +125,7 @@ async function onUpdateForm() {
       updatedAt: serverTimestamp()
     }, { merge: true })
 
+    markSaved(snapshot)
     onToastMessage('success', 'Author updated successfully')
     setTimeout(() => {
       navigateTo({ path: '/authors', query: { status: 'success' } })
@@ -132,10 +145,7 @@ async function onUpdateForm() {
     <!-- Header -->
     <UiHeaderContent
       title="Edit author"
-      :subtitle="`Edit the ${author?.name || 'author'} profile`"
-      back-button back-button-label="Go back"
       view-transition-name="selected-headline"
-      @back="navigateTo({ name: 'authors' })"
     >
       <template #actions>
         <UiButtonGroup>
@@ -143,6 +153,7 @@ async function onUpdateForm() {
             v-if="author?.slug"
             variant="text"
             icon
+            rounded
             title="View live"
             aria-label="View live"
             :href="`${blogUrl}/authors/${author.slug}`"
@@ -151,18 +162,6 @@ async function onUpdateForm() {
           >
             <template #icon>
               <UiIconMaterial icon-code="&#xe89e;" />
-            </template>
-          </UiButton>
-          <UiButton
-            type="submit"
-            form="author-form"
-            variant="filled"
-            text="Save changes"
-            :loading="isLoading"
-            :disabled="!author || !trimmedName"
-          >
-            <template #icon>
-              <UiIconMaterial icon-code="&#xeb60;" />
             </template>
           </UiButton>
         </UiButtonGroup>
@@ -201,10 +200,12 @@ async function onUpdateForm() {
       <form
         id="author-form"
         action="#"
+        novalidate
         @submit.prevent="onUpdateForm"
       >
         <AppAuthorsForm
           v-model:form="form"
+          :errors="errors"
           is-editing
         />
       </form>
@@ -215,8 +216,17 @@ async function onUpdateForm() {
       v-else
       title="Author not found"
       subtitle="It may have been deleted or the link is wrong"
-      use-custom-icon
       icon-code="&#xe7ef;"
+    />
+
+    <!-- Save bar -->
+    <AppFormSaveBar
+      v-if="author"
+      form-id="author-form"
+      :pending-fields="pendingFields"
+      :changed-count="changedCount"
+      :is-loading="isLoading"
+      @discard="discardChanges"
     />
 
     <!-- Toast -->

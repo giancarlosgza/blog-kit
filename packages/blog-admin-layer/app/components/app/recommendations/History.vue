@@ -19,6 +19,9 @@ defineProps<IProps>()
 /** Emit */
 const emit = defineEmits<IEmits>()
 
+/** Composables */
+const { isMobile } = useAppBreakpoints()
+
 /** Methods */
 function runLabel(run: IRecommendationRun): string {
   return run.prompt.trim() || (run.kind === 'analysis' ? 'Coverage analysis' : 'Recommendations')
@@ -40,6 +43,7 @@ function runLabel(run: IRecommendationRun): string {
           variant="text"
           size="sm"
           icon
+          rounded
           class="text-neutral"
           tooltip-text="New chat"
           aria-label="Start a new chat"
@@ -66,7 +70,6 @@ function runLabel(run: IRecommendationRun): string {
         v-else-if="!runs.length"
         title="No saved chats"
         subtitle="The first chat you start is saved here."
-        use-custom-icon
         icon-code="&#xe889;"
       />
       <ul
@@ -94,9 +97,11 @@ function runLabel(run: IRecommendationRun): string {
             variant="text"
             size="sm"
             icon
+            rounded
             class="recommendations-rail-menu text-neutral"
             tooltip-text="Chat options"
             aria-label="Chat options"
+            :is-mobile="isMobile"
           >
             <template #icon>
               <UiIconMaterial icon-code="&#xe5d4;" />

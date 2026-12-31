@@ -34,6 +34,7 @@ const countLabel = computed<string>(() => (props.total === null
     variant="outline"
     size="sm"
     icon
+    rounded
     :aria-label="`${props.title} summary`"
     :popovertarget="props.id"
     :style="{ anchorName }"

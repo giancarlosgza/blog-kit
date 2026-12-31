@@ -19,6 +19,9 @@ defineProps<IProps>()
 /** Emit */
 const emit = defineEmits<IEmits>()
 
+/** Composables */
+const { isMobile } = useAppBreakpoints()
+
 /** Methods */
 function formatPinMeta(meta: string): string {
   const legacyTheme = meta.match(/^(.+) theme$/i)
@@ -47,6 +50,7 @@ function formatPinMeta(meta: string): string {
           variant="text"
           size="sm"
           icon
+          rounded
           tooltip-text="Copy plan"
           aria-label="Copy the pinned ideas"
           :disabled="!pins.length"
@@ -63,7 +67,6 @@ function formatPinMeta(meta: string): string {
         v-if="!pins.length"
         title="Nothing pinned yet"
         :subtitle="hasRun ? 'Pin an idea in the chat or a theme in Topics.' : 'Ask for recommendations first, then pin the ideas you want to keep.'"
-        use-custom-icon
         icon-code="&#xe6aa;"
       />
       <UiListGroup
@@ -85,9 +88,11 @@ function formatPinMeta(meta: string): string {
               variant="text"
               size="sm"
               icon
+              rounded
               custom-class="text-neutral"
               tooltip-text="Pin options"
               :aria-label="`Options for ${pin.label}`"
+              :is-mobile="isMobile"
             >
               <template #icon>
                 <UiIconMaterial icon-code="&#xe5d4;" />

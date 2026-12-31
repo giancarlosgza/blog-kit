@@ -110,6 +110,7 @@ function handleCopyCode(): void {
       <UiButton
         variant="text"
         icon
+        rounded
         size="sm"
         icon-variant="shape-md"
         :title="copyButtonAriaLabel"

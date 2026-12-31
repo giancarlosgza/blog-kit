@@ -258,7 +258,6 @@ async function confirmDelete(): Promise<void> {
       <UiEmpty
         title="Couldn’t load media"
         :subtitle="error ?? undefined"
-        use-custom-icon
         icon-code="&#xe000;"
       >
         <template #action>
@@ -287,7 +286,6 @@ async function confirmDelete(): Promise<void> {
       <UiEmpty
         title="No media yet"
         subtitle="Images uploaded from posts, authors and branding show up here."
-        use-custom-icon
         icon-code="&#xe3f4;"
       >
         <template #action>
@@ -349,6 +347,7 @@ async function confirmDelete(): Promise<void> {
               <UiButtonTooltip
                 variant="text"
                 icon
+                rounded
                 size="sm"
                 custom-class="text-neutral"
                 tooltip-text="Rescan usage"
@@ -367,7 +366,6 @@ async function confirmDelete(): Promise<void> {
               v-if="hasNoMatches"
               title="No files match these filters"
               subtitle="Try another search or folder, or clear the filters to see every file."
-              use-custom-icon
               icon-code="&#xe3f4;"
             >
               <template #action>

@@ -169,7 +169,8 @@ watch(() => headings, async () => {
           >
             <UiBadge
               :text="tag"
-              variant="tonal tonal-secondary"
+              variant="tonal"
+              color="secondary"
             />
           </NuxtLink>
         </UiBadgeGroup>
@@ -531,7 +532,7 @@ watch(() => headings, async () => {
         <NuxtLink
           :to="blogPath()"
           :title="t('viewAllArticles')"
-          class="btn btn-text text-neutral btn-icon"
+          class="btn btn-text text-neutral btn-icon btn-rounded"
         >
           <UiIconMaterial icon-code="&#xe5c8;" />
         </NuxtLink>

@@ -1,6 +1,7 @@
-import type { IRecommendationContext, IRecommendationCoverage, IRecommendationItem, IRecommendationMonth, IRecommendationResponse, IRecommendationRun, IRecommendationVerdict, RecommendationKind, RecommendationState } from '#admin/shared/models/recommendation'
-import { addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp, where } from 'firebase/firestore'
+import type { IRecommendationContext, IRecommendationCoverage, IRecommendationItem, IRecommendationMonth, IRecommendationResponse, IRecommendationRun, IRecommendationTurn, IRecommendationVerdict, RecommendationKind, RecommendationState } from '#admin/shared/models/recommendation'
+import { addDoc, arrayUnion, collection, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import { useCurrentUser, useFirestore } from 'vuefire'
+import { buildRecommendationRecap, getRecommendationTurns } from '#admin/app/utils/recommendation-turns'
 import { RECOMMENDATIONS_COLLECTION } from '#admin/shared/models/recommendation'
 
 /** Interfaces */
@@ -18,6 +19,9 @@ const RUN_TASKS: RecommendationKind[] = ['recommendations', 'analysis']
 const MAX_ITEMS = 8
 const MAX_CONTEXT_TAGS = 60
 const MAX_RECENT_POSTS = 30
+// Same cap as /api/ai/generate
+const MAX_PROMPT_LENGTH = 24000
+const ERROR_MESSAGE = 'The recommendations could not be generated. Try again in a moment.'
 const STATES: RecommendationState[] = ['gap', 'trend', 'ok']
 const VERDICT_TAGS = ['Gap', 'Trend', 'New'] as const
 
@@ -219,29 +223,42 @@ export function useRecommendationsAi() {
     return recentPosts.value.map(post => `${post.title}${post.tags.length ? ` [${post.tags.join(', ')}]` : ''}`).join('\n')
   }
 
+  function buildHeader(context: IRecommendationContext): string {
+    return `Today is ${context.today}. Plan for ${context.months.join(', ')}.\n\nExisting tags with their published post counts:\n${coverageLines() || 'No tags yet.'}\n\nRecent published titles with their tags:\n${recentLines() || 'No posts yet.'}`
+  }
+
   function buildPrompt(kind: RecommendationKind, text: string, context: IRecommendationContext): string {
-    const header = `Today is ${context.today}. Plan for ${context.months.join(', ')}.\n\nExisting tags with their published post counts:\n${coverageLines() || 'No tags yet.'}\n\nRecent published titles with their tags:\n${recentLines() || 'No posts yet.'}`
+    const header = buildHeader(context)
     if (kind === 'analysis') {
       return `${header}\n\nTask: analyze the coverage of these tags against current tech trends in color, CSS, web design and AI tooling for designers. Tell the editor what kind of posts to write more of.\nReturn items as an empty array. Return exactly 3 months with 4 to 6 themes each, 3 to 5 verdicts, and the gapTags and trendTags lists.${text ? `\n\nEditor notes: ${text}` : ''}`
     }
     return `${header}\n\nRequest: ${text}\n\nReturn 6 post ideas ordered by suggested week, each with a kind, a working title, a reason that references the counts or the recent titles, and 2 or 3 tags. Also return exactly 3 months with 4 to 6 themes each, 3 verdicts and the gapTags and trendTags lists.`
   }
 
-  /** Runs Gemini for the given kind, saves the run and resolves with it (null when the task failed). */
+  function buildFollowUpPrompt(run: IRecommendationRun, text: string, context: IRecommendationContext): string {
+    const withRecap = (recap: string): string => `${buildHeader(context)}\n\nThis chat so far, oldest message first:\n${recap}\n\nFollow-up: ${text}\n\nAnswer the follow-up in the summary. A number such as "the second one" is the idea with that number in your latest list. Return 1 to 6 post ideas ordered by suggested week with only new or changed ideas, or an empty array when the follow-up asks for no ideas. Give each one a working title that is not in this chat, a kind, a reason that references the counts or the recent titles, and 2 or 3 tags. Also return exactly 3 months with 4 to 6 themes each, 3 verdicts and the gapTags and trendTags lists.`
+    return withRecap(buildRecommendationRecap(getRecommendationTurns(run), MAX_PROMPT_LENGTH - withRecap('').length))
+  }
+
+  async function generateResponse(prompt: string): Promise<IRecommendationResponse> {
+    const raw = await generateAiJson<unknown>(prompt, { modelName: selectedModel.value, systemInstruction, responseSchema, maxOutputTokens: 6144 })
+    const response = normalizeRecommendationResponse(raw)
+    if (!response.summary && !response.items.length && !response.verdicts.length)
+      throw new Error('The AI response was empty. Try again with a different request.')
+    return response
+  }
+
+  /** Runs Gemini for the given kind, saves a new chat and resolves with it (null when the task failed). */
   async function createRun(kind: RecommendationKind, text: string): Promise<IRecommendationRun | null> {
     let saved: IRecommendationRun | null = null
     await runTask(async () => {
       const context = buildRecommendationContext(RECOMMENDATIONS_SOURCE_LABEL)
-      const prompt = buildPrompt(kind, text.trim(), context)
-      const raw = await generateAiJson<unknown>(prompt, { modelName: selectedModel.value, systemInstruction, responseSchema, maxOutputTokens: 6144 })
-      const response = normalizeRecommendationResponse(raw)
-      if (!response.summary && !response.items.length && !response.verdicts.length)
-        throw new Error('The AI response was empty. Try again with a different request.')
-
+      const model = selectedModel.value
+      const response = await generateResponse(buildPrompt(kind, text.trim(), context))
       const run: IRecommendationRun = {
         kind,
         prompt: text.trim() || (kind === 'analysis' ? `Coverage analysis of ${RECOMMENDATIONS_SOURCE_LABEL}` : 'Recommendations'),
-        model: selectedModel.value,
+        model,
         response,
         pinned: [],
         context,
@@ -249,7 +266,22 @@ export function useRecommendationsAi() {
       }
       const ref = await addDoc(collection(db, RECOMMENDATIONS_COLLECTION), { ...run, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
       saved = { ...run, id: ref.id, createdAt: new Date() }
-    }, { loadingKey: kind, errorMessage: 'The recommendations could not be generated. Try again in a moment.' })
+    }, { loadingKey: kind, errorMessage: ERROR_MESSAGE })
+    return saved
+  }
+
+  /** Answers a follow-up with the chat as context, saves it in that chat and resolves with it (null when the task failed). */
+  async function continueRun(run: IRecommendationRun, text: string): Promise<IRecommendationTurn | null> {
+    let saved: IRecommendationTurn | null = null
+    await runTask(async () => {
+      const context = buildRecommendationContext(RECOMMENDATIONS_SOURCE_LABEL)
+      const model = selectedModel.value
+      const response = await generateResponse(buildFollowUpPrompt(run, text.trim(), context))
+      // Firestore rejects serverTimestamp inside an array
+      const turn: IRecommendationTurn = { kind: 'recommendations', prompt: text.trim(), model, response, createdAt: new Date() }
+      await updateDoc(doc(db, RECOMMENDATIONS_COLLECTION, run.id!), { turns: arrayUnion(turn), updatedAt: serverTimestamp() })
+      saved = turn
+    }, { loadingKey: 'recommendations', errorMessage: ERROR_MESSAGE })
     return saved
   }
 
@@ -261,6 +293,7 @@ export function useRecommendationsAi() {
     coverageError,
     loadCoverage,
     createRun,
+    continueRun,
     isLoading,
     loadingState,
     error,

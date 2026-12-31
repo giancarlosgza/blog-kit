@@ -2,11 +2,9 @@
 /** Props */
 const props = withDefaults(defineProps<{
   suggestions: string[]
-  loading?: boolean
   title?: string
   readonly?: boolean
 }>(), {
-  loading: false,
   title: 'AI suggestions',
   readonly: false
 })
@@ -30,18 +28,7 @@ function onApply(line: string) {
 
 <template>
   <div
-    v-if="loading"
-    class="d-grid gap-2"
-    role="status"
-    aria-label="AI suggestions are being generated"
-  >
-    <div class="skeleton skeleton-ai-generation col-10" />
-    <div class="skeleton skeleton-ai-generation col-12" />
-    <div class="skeleton skeleton-ai-generation col-8" />
-  </div>
-
-  <div
-    v-else-if="suggestions.length"
+    v-if="suggestions.length"
     class="ai-panel d-grid gap-2 p-2"
   >
     <div class="d-flex justify-content-between align-items-center ps-1">
@@ -53,6 +40,7 @@ function onApply(line: string) {
         variant="text"
         size="sm"
         icon
+        rounded
         tooltip-text="Dismiss suggestions"
         @click="emit('dismiss')"
       >

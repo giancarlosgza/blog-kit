@@ -59,12 +59,12 @@ export function deltaPercent(current: number | null | undefined, previous: numbe
   return Math.round(((current - previous) / previous) * 1000) / 10
 }
 
-export type DeltaTone = 'success' | 'danger' | 'default'
+export type DeltaTone = 'success' | 'danger' | 'neutral'
 
 /** Up is good, except for metrics like bounce rate where `reversed` makes a rise bad. */
 export function deltaTone(change: number | null | undefined, reversed = false): DeltaTone {
   if (change === null || change === undefined || change === 0 || !Number.isFinite(change))
-    return 'default'
+    return 'neutral'
   return (change > 0) !== reversed ? 'success' : 'danger'
 }
 

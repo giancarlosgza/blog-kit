@@ -106,6 +106,7 @@ defineExpose({
         title="Close file details"
         aria-label="Close file details"
         icon
+        rounded
         size="sm"
         @click="closeDialog"
       >

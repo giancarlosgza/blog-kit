@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import type { IDatatableColumn } from '@colorffy/ui'
 import type { IPost, PostStatus } from '@giancarlosgza/blog-core'
-import { breakpointsBootstrapV5, useBreakpoints } from '@vueuse/core'
 import { resolvePostStatus } from '#admin/shared/utils/post-status'
 import { NuxtLink } from '#components'
 
@@ -12,7 +10,7 @@ interface IProps {
   busySlug?: string | null
   emptyTitle?: string
   emptySubtitle?: string
-  summary?: string | null
+  caption?: string
 }
 interface IEmits {
   approve: [post: IPost]
@@ -43,7 +41,7 @@ const props = withDefaults(defineProps<IProps>(), {
   busySlug: null,
   emptyTitle: 'Nothing to review',
   emptySubtitle: 'Posts that editors submit appear here.',
-  summary: null
+  caption: undefined
 })
 
 /** Emit */
@@ -51,20 +49,19 @@ const emit = defineEmits<IEmits>()
 
 /** Data */
 const { defaultAuthor } = useAppConfig().admin
-const tableColumns: IDatatableColumn[] = [
+const tableColumns = useTableColumns([
   { key: 'uuid', label: 'UUID', hidden: true },
   { key: 'title', label: 'Post' },
   { key: 'author', label: 'Author' },
   { key: 'submittedAt', label: 'Submitted' },
   { key: 'round', label: 'Round' },
   { key: 'status', label: 'Status' },
-  { key: 'actions', label: 'Actions', sortable: false }
-]
-const breakpoints = useBreakpoints(breakpointsBootstrapV5)
-const isMobile = breakpoints.smallerOrEqual('sm')
+  ACTIONS_COLUMN
+], ['title', 'status'])
 
 /** Composables */
-const { formatDate, formatDateTime, formatTitleDate } = useAdminDateFormat()
+const { isMobile } = useAppBreakpoints()
+const { formatDateTime } = useAdminDateFormat()
 
 /** Computed */
 const tableItems = computed<ITableItem[]>(() => (props.posts ?? []).map(post => ({
@@ -89,19 +86,16 @@ const normalizedLoading = computed<boolean | undefined>(() => props.isLoading ??
     :columns="tableColumns"
     :items="tableItems"
     :is-loading="normalizedLoading"
-    :skeleton-rows="6"
-    table-class="table-bordered"
+    variant="transparent"
     column-manager
+    :caption="props.caption"
     :empty-state-title="props.emptyTitle"
     :empty-state-subtitle="props.emptySubtitle"
     class="d-grid"
     :toolbar-button="{ variant: 'text' }"
   >
-    <template #controls>
-      <AppTableSummary :text="props.summary || `${tableItems.length} ${tableItems.length === 1 ? 'post' : 'posts'}`" />
-    </template>
     <template #cell-uuid="{ item }">
-      <span class="fw-500 text-muted">{{ item.uuid }}</span>
+      <span class="text-muted">{{ item.uuid }}</span>
     </template>
     <template #cell-title="{ item }">
       <NuxtLink
@@ -144,12 +138,7 @@ const normalizedLoading = computed<boolean | undefined>(() => props.isLoading ??
       </span>
     </template>
     <template #cell-submittedAt="{ item }">
-      <span
-        class="text-muted fl-capitalize text-nowrap"
-        :title="formatTitleDate(item.submittedAt)"
-      >
-        {{ formatDate(item.submittedAt) }}
-      </span>
+      <AppTableDate :date="item.submittedAt" />
     </template>
     <template #cell-round="{ item }">
       <UiBadge

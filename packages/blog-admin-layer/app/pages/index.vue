@@ -315,9 +315,11 @@ const dateRange = ref<DateRangeOption[]>([
           :as="NuxtLink"
         >
           <template #body>
-            <UiIconMaterial
-              class="icon-wrap icon-wrap-sm icon-wrap-outline h-auto mb-3"
+            <UiIconTile
               :icon-code="module.icon"
+              variant="outline"
+              size="sm"
+              class="mb-3"
             />
             <p
               class="subtitle-1 fw-600 fl-capitalize mb-1"

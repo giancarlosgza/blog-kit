@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import type { ISettings } from '@giancarlosgza/blog-core'
 
+/** Props */
+const props = withDefaults(defineProps<{
+  errors?: Record<string, string[]>
+}>(), {
+  errors: () => ({})
+})
+
 /** Model */
 const form = defineModel<ISettings>('form', { required: true })
 
@@ -19,15 +26,6 @@ const {
 /** Computed */
 const keywords = computed<string[]>(() => (form.value.blogKeywords || '').split(',').map(keyword => keyword.trim()).filter(Boolean))
 const keywordChips = computed(() => keywords.value.map(keyword => ({ id: keyword, text: keyword, closable: true })))
-const missingFields = computed(() => {
-  const required: [string, unknown][] = [
-    ['Blog name', form.value.blogName?.trim()],
-    ['Description', form.value.blogDescription?.trim()],
-    ['Keywords', keywords.value.length],
-    ['Blog URL', form.value.blogURL?.trim()]
-  ]
-  return required.filter(([, value]) => !value).map(([label]) => label)
-})
 
 /** Watch */
 watch(logoFile, async (file) => {
@@ -75,6 +73,7 @@ function removeKeyword(keyword: string) {
               label="Blog name"
               placeholder="Ex. My Blog"
               size="sm"
+              :error-messages="props.errors['blog-name']"
               required
             />
             <UiInputTextarea
@@ -84,6 +83,7 @@ function removeKeyword(keyword: string) {
               placeholder="Ex. A blog about color, design and gradients"
               :rows="3"
               size="sm"
+              :error-messages="props.errors['blog-description']"
               required
             />
             <div class="d-grid gap-2 mb-3">
@@ -94,6 +94,7 @@ function removeKeyword(keyword: string) {
                   label="Keywords *"
                   placeholder="Ex. color, design, gradients"
                   size="sm"
+                  :error-messages="props.errors['blog-keyword']"
                   class="flex-grow-1 mb-0"
                   @keydown.enter.prevent="addKeywords"
                 />
@@ -129,6 +130,7 @@ function removeKeyword(keyword: string) {
                 type="url"
                 placeholder="https://blog.example.com"
                 size="sm"
+                :error-messages="props.errors['blog-url']"
                 class="mb-0"
                 required
               />
@@ -233,14 +235,6 @@ function removeKeyword(keyword: string) {
           </div>
         </template>
       </UiCard>
-
-      <!-- Status -->
-      <UiAlert
-        type="tonal"
-        :variant="missingFields.length ? 'warning' : 'success'"
-        size="sm"
-        :message="missingFields.length ? `Missing: ${missingFields.join(', ')}` : 'Ready to save'"
-      />
     </aside>
   </div>
 </template>

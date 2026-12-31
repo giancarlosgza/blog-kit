@@ -15,6 +15,7 @@ definePageMeta({
   },
   pageTitle: 'Authors',
   backRoute: '/authors',
+  breadcrumb: 'Create author',
   middleware: ['auth']
 })
 useSeoMeta({
@@ -51,13 +52,14 @@ const form = ref<IAuthor>({
 /** Composables */
 const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
 const { onToastMessage } = useToast(toast)
+const { pendingFields, errors, validate } = useFormChecks(() => getAuthorFormChecks(form.value))
 
 /** Computed */
 const trimmedName = computed(() => form.value.name.trim())
 
 /** Methods */
 async function onSaveForm() {
-  if (!trimmedName.value || isLoading.value)
+  if (isLoading.value || !validate())
     return
 
   isLoading.value = true
@@ -96,26 +98,8 @@ async function onSaveForm() {
     <!-- Header -->
     <UiHeaderContent
       title="Create author"
-      subtitle="Add a new author profile"
-      back-button back-button-label="Go back"
       view-transition-name="selected-headline"
-      @back="navigateTo({ name: 'authors' })"
-    >
-      <template #actions>
-        <UiButton
-          type="submit"
-          form="author-form"
-          variant="filled"
-          text="Save author"
-          :loading="isLoading"
-          :disabled="!trimmedName"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xeb60;" />
-          </template>
-        </UiButton>
-      </template>
-    </UiHeaderContent>
+    />
 
     <div class="d-grid gap-3 mb-3">
       <!-- Error -->
@@ -131,11 +115,22 @@ async function onSaveForm() {
       <form
         id="author-form"
         action="#"
+        novalidate
         @submit.prevent="onSaveForm"
       >
-        <AppAuthorsForm v-model:form="form" />
+        <AppAuthorsForm
+          v-model:form="form"
+          :errors="errors"
+        />
       </form>
     </div>
+
+    <!-- Save bar -->
+    <AppFormSaveBar
+      form-id="author-form"
+      :pending-fields="pendingFields"
+      :is-loading="isLoading"
+    />
 
     <!-- Toast -->
     <UiAlertToast ref="toast" />

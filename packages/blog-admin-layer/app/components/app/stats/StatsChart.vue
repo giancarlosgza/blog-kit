@@ -402,7 +402,7 @@ function handleSystemThemeChange() {
       v-else-if="shouldShowEmptyState"
       :title="emptyStateTitle"
       :subtitle="emptyStateSubtitle"
-      use-custom-icon
+      icon-code="&#xe26b;"
     />
 
     <!-- Chart -->
