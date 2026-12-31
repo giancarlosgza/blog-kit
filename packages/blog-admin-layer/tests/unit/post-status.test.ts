@@ -1,4 +1,4 @@
-import type { IPost } from '@giancarlosgza/blog-core'
+import type { IStaffPost } from '@giancarlosgza/blog-core'
 import { describe, expect, it } from 'vitest'
 import { applyWorkflowResponse } from '#admin/app/composables/usePostWorkflow'
 import {
@@ -52,7 +52,7 @@ describe('workflow helpers', () => {
 })
 
 describe('applyWorkflowResponse', () => {
-  const post: IPost = { id: 'p', title: 'P', isPublished: false, status: 'scheduled', publishAt: 5000, review: { round: 2, submittedAt: 1, submittedBy: { uid: 'u', name: 'U' } } }
+  const post: IStaffPost = { id: 'p', title: 'P', isPublished: false, status: 'scheduled', publishAt: 5000, review: { round: 2, submittedAt: 1, submittedBy: { uid: 'u', name: 'U' } } }
 
   it('patches the workflow fields and drops cleared ones', () => {
     const next = applyWorkflowResponse(post, { ok: true, slug: 'p', status: 'published', isPublished: true, publishAt: null, review: null })

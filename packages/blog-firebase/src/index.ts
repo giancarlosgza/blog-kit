@@ -16,7 +16,7 @@ export interface IPublishDueResult {
 
 /**
  * Publishes one due post, with the same steps as the admin's publish route: read post + draft in a
- * transaction, sanitize the draft into `postContents`, flip isPublished/status, drop publishAt/review
+ * transaction, sanitize the draft into `postContents`, flip isPublished/status, drop publishAt and the review
  * and write the history event. Status and publishAt are re-checked inside the transaction, so
  * overlapping runs publish once. Resolves `true` when this call published the post.
  */
@@ -45,6 +45,7 @@ export async function publishScheduledPost(db: Firestore, slug: string, now: Tim
       review: FieldValue.delete(),
       updatedAt: now
     })
+    tx.delete(db.collection('postReviews').doc(slug))
     tx.create(postRef.collection('events').doc(), {
       type: 'published',
       from: 'scheduled',
@@ -81,6 +82,35 @@ export async function publishDuePosts(db: Firestore, now: Timestamp): Promise<IP
     }
   }
   return { published, failed }
+}
+
+/**
+ * One-time migration: moves `posts.review`, readable by anyone on a live post, into the staff-only
+ * `postReviews/{slug}`. Safe to run again. Resolves the slugs it moved.
+ */
+export async function movePostReviews(db: Firestore): Promise<string[]> {
+  const posts = await db.collection('posts').orderBy('review').get()
+  const moved: string[] = []
+
+  for (const { id } of posts.docs) {
+    const postRef = db.collection('posts').doc(id)
+    const reviewRef = db.collection('postReviews').doc(id)
+    const isMoved = await db.runTransaction(async (tx) => {
+      const postSnap = await tx.get(postRef)
+      const reviewSnap = await tx.get(reviewRef)
+      const review = postSnap.data()?.review
+      if (!review)
+        return false
+      // A review already there is newer: the admin only writes the new collection
+      if (!reviewSnap.exists)
+        tx.set(reviewRef, review)
+      tx.update(postRef, { review: FieldValue.delete() })
+      return true
+    })
+    if (isMoved)
+      moved.push(id)
+  }
+  return moved
 }
 
 /**

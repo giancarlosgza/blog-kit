@@ -32,7 +32,7 @@ async function deletePostFiles(event: H3Event, slug: string): Promise<number> {
   return counts.reduce((sum, count) => sum + count, 0)
 }
 
-/** Delete a post entirely: metadata, published body, draft and its uploaded images. */
+/** Delete a post entirely: metadata, published body, draft, review and its uploaded images. */
 export default defineEventHandler(async (event) => {
   await requireStaff(event)
 
@@ -46,7 +46,8 @@ export default defineEventHandler(async (event) => {
   await Promise.all([
     db.collection('posts').doc(slug).delete(),
     db.collection('postContents').doc(slug).delete(),
-    db.collection('postDrafts').doc(slug).delete()
+    db.collection('postDrafts').doc(slug).delete(),
+    db.collection('postReviews').doc(slug).delete()
   ])
 
   let deletedFiles = 0

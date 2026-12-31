@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 409, statusMessage: 'This post is not published or scheduled' })
 
     const now = Timestamp.now()
-    tx.update(ref, { isPublished: false, status: 'draft', publishAt: FieldValue.delete(), review: FieldValue.delete(), updatedAt: now })
+    updatePostWorkflow(tx, ref, { isPublished: false, status: 'draft', publishAt: FieldValue.delete(), updatedAt: now }, undefined)
     addPostEvent(tx, ref, { type: 'unpublished', from, to: 'draft', actor: caller.actor }, now)
 
     return workflowResponse(slug, { ...post, isPublished: false, status: 'draft', publishAt: undefined, review: undefined })

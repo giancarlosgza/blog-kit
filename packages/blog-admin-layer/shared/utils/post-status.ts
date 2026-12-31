@@ -2,6 +2,9 @@ import type { IPost, PostEventType, PostStatus } from '@giancarlosgza/blog-core'
 
 export const POST_STATUSES: PostStatus[] = ['draft', 'review', 'changes', 'scheduled', 'published']
 
+/** Statuses listed in the review queue. */
+export const REVIEW_QUEUE_STATUSES: PostStatus[] = ['review', 'changes', 'scheduled']
+
 export const POST_STATUS_LABELS: Record<PostStatus, string> = {
   draft: 'Draft',
   review: 'In review',

@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
       resolved: false
     }
 
-    tx.update(ref, { status: 'changes', review, updatedAt: now })
+    updatePostWorkflow(tx, ref, { status: 'changes', updatedAt: now }, review)
     addPostEvent(tx, ref, { type: 'changes_requested', from, to: 'changes', note, reasons, actor: caller.actor }, now)
 
     return workflowResponse(body.slug, { ...post, status: 'changes', review })

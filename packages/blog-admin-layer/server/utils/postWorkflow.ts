@@ -1,8 +1,8 @@
-import type { IPost, IPostActor, IPostEvent, IPostReview, PostStatus } from '@giancarlosgza/blog-core'
-import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore'
+import type { IPostActor, IPostEvent, IPostReview, IStaffPost, PostStatus } from '@giancarlosgza/blog-core'
+import type { DocumentReference, Firestore, Transaction, UpdateData } from 'firebase-admin/firestore'
 import type { H3Event } from 'h3'
 import { getApp } from 'firebase-admin/app'
-import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { canSubmitForReview, resolvePostStatus } from '#admin/shared/utils/post-status'
 
 export interface IWorkflowCaller {
@@ -55,12 +55,28 @@ export function postRef(db: Firestore, slug: string): DocumentReference {
   return db.collection('posts').doc(slug)
 }
 
-/** Loads the post inside a transaction; 404 when it does not exist. */
-export async function readPostInTransaction(tx: Transaction, ref: DocumentReference): Promise<IPost> {
-  const snap = await tx.get(ref)
+/** The post's review, kept apart because a published post's own document is public. */
+function reviewRef(ref: DocumentReference): DocumentReference {
+  return ref.firestore.collection('postReviews').doc(ref.id)
+}
+
+/** Loads the post and its review inside a transaction; 404 when the post does not exist. */
+export async function readPostInTransaction(tx: Transaction, ref: DocumentReference): Promise<IStaffPost> {
+  const [snap, reviewSnap] = await Promise.all([tx.get(ref), tx.get(reviewRef(ref))])
   if (!snap.exists)
     throw createError({ statusCode: 404, statusMessage: 'Post not found' })
-  return snap.data() as IPost
+  const post = snap.data() as IStaffPost
+  // Posts not migrated yet still carry the review themselves
+  return { ...post, review: reviewSnap.exists ? reviewSnap.data() as IPostReview : post.review }
+}
+
+/** Updates the post and stores `review` in its staff-only document, or removes it when undefined. */
+export function updatePostWorkflow(tx: Transaction, ref: DocumentReference, changes: UpdateData<IStaffPost>, review: IPostReview | undefined): void {
+  tx.update(ref, { ...changes, review: FieldValue.delete() })
+  if (review)
+    tx.set(reviewRef(ref), review)
+  else
+    tx.delete(reviewRef(ref))
 }
 
 export function assertStatus(current: PostStatus, allowed: PostStatus[], action: string): void {
@@ -82,7 +98,7 @@ function serializeReview(review: IPostReview | undefined | null): IPostReview | 
   return { ...review, submittedAt: toMs(review.submittedAt) as number, ...(review.requestedAt ? { requestedAt: toMs(review.requestedAt) as number } : {}) }
 }
 
-export function workflowResponse(slug: string, post: Partial<IPost>): IWorkflowResponse {
+export function workflowResponse(slug: string, post: Partial<IStaffPost>): IWorkflowResponse {
   const publishAt = post.publishAt instanceof Timestamp ? post.publishAt.toMillis() : null
   return {
     ok: true,
@@ -109,7 +125,7 @@ export function readNote(value: unknown, max: number, required = false): string 
  * the admin route and the MCP tool; `guard` runs on the post inside the transaction and throws to
  * refuse (the MCP tool uses it to keep agents away from live posts and other people's drafts).
  */
-export async function submitPostForReview(db: Firestore, slug: string, actor: IPostActor, note?: string, guard?: (post: IPost) => void): Promise<IWorkflowResponse> {
+export async function submitPostForReview(db: Firestore, slug: string, actor: IPostActor, note?: string, guard?: (post: IStaffPost) => void): Promise<IWorkflowResponse> {
   const ref = postRef(db, slug)
 
   return db.runTransaction(async (tx) => {
@@ -128,7 +144,7 @@ export async function submitPostForReview(db: Firestore, slug: string, actor: IP
       ...(note ? { note } : {})
     }
 
-    tx.update(ref, { status: 'review', review, updatedAt: now })
+    updatePostWorkflow(tx, ref, { status: 'review', updatedAt: now }, review)
     addPostEvent(tx, ref, { type: isResubmit ? 'resubmitted' : 'submitted', from, to: 'review', note, actor }, now)
 
     return workflowResponse(slug, { ...post, status: 'review', review })

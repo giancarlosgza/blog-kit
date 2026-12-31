@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { IStepItem } from '@colorffy/ui'
-import type { IPost } from '@giancarlosgza/blog-core'
+import type { IStaffPost } from '@giancarlosgza/blog-core'
 import type { AdminRole } from '#admin/shared/models/admin'
 import { resolvePostStatus, REVIEW_NOTE_MAX } from '#admin/shared/utils/post-status'
 
 /** Interfaces */
 interface IProps {
-  post: IPost
+  post: IStaffPost
   role?: AdminRole | null
   currentUid?: string | null
   pending?: string | null

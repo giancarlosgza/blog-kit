@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
 
     const now = Timestamp.now()
     const review: IPostReview = { ...post.review, resolved: true }
-    tx.update(ref, { 'review.resolved': true, 'updatedAt': now })
+    updatePostWorkflow(tx, ref, { updatedAt: now }, review)
     addPostEvent(tx, ref, { type: 'resolved', actor: caller.actor }, now)
 
     return workflowResponse(slug, { ...post, review })

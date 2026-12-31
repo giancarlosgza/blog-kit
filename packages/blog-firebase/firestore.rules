@@ -79,6 +79,13 @@ service cloud.firestore {
       allow read, write: if isStaff();
     }
 
+    // Review notes and reviewers. Kept out of `posts`, whose documents are public once published.
+    // Only the Admin SDK writes them, through the workflow routes.
+    match /postReviews/{slug} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
     match /authors/{uid} {
       allow read: if true;
       allow write: if isStaff();
