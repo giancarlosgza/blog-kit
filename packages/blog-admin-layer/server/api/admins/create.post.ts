@@ -4,20 +4,7 @@ import { getAuth as getAdminAuth } from 'firebase-admin/auth'
 import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { ADMIN_ROLES } from '#admin/shared/models/admin'
 
-/**
- * POST /api/admins/create
- *
- * Creates a new Firebase Auth account and its matching `admins/{uid}` document
- * in a single server-side operation.
- *
- * Using the Admin SDK here (instead of `createUserWithEmailAndPassword` on the
- * client) is intentional: the client-side method would immediately sign in as
- * the newly created user, destroying the current admin session.
- *
- * @requires Authorization — Bearer ID token (or session cookie) of an `admin`.
- * @body {{ displayName: string, email: string, password: string, role: AdminRole }}
- * @returns {{ uid: string }} UID of the newly created admin.
- */
+/** Creates an admin account on the server: the client SDK would sign the caller in as the new user. */
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
 

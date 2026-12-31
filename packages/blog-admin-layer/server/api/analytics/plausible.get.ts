@@ -278,13 +278,6 @@ export default defineEventHandler(async (event): Promise<PlausibleDashboardRespo
       }
     }
 
-    /**
-     * Retrieves the numeric value of a specific metric from the Plausible v2 response metrics array.
-     *
-     * @param {number[] | null} metricsArray - The raw metrics array from the Plausible v2 response row.
-     * @param {string} metricName - The name of the metric to look up.
-     * @returns {number | null} The metric value, or null if not found or unavailable.
-     */
     const getMetricValue = (metricsArray: number[] | null, metricName: string): number | null => {
       if (!metricsArray)
         return null
@@ -294,12 +287,7 @@ export default defineEventHandler(async (event): Promise<PlausibleDashboardRespo
       return metricsArray[idx] ?? null
     }
 
-    /**
-     * Calculates the percentage change of a metric compared to the previous period.
-     *
-     * @param {string} metricName - The name of the metric to calculate change for.
-     * @returns {number | null} The percentage change rounded to one decimal place, or null if unavailable.
-     */
+    /** Percentage change from the previous period, to one decimal. */
     const calculateChange = (metricName: string): number | null => {
       const currentVal = getMetricValue(currentMetrics, metricName)
       const prevVal = getMetricValue(prevMetrics, metricName)

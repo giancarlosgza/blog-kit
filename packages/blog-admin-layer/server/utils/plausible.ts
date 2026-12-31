@@ -1,17 +1,7 @@
 import type { H3Event } from 'h3'
 import type { V2QueryResponse } from '#admin/shared/types/stats/plausible-v2'
 
-/**
- * Resolves and sanitizes the Plausible API v1 and v2 base URLs.
- *
- * Handles cases where hot-reloaded environment variables might contain
- * mismatched or incomplete base URLs, performing self-healing automatically.
- *
- * @param {string} [v1ConfigUrl] - The raw Plausible v1 base URL from configuration.
- * @param {string} [v2ConfigUrl] - The raw Plausible v2 base URL from configuration.
- * @returns {{ v1BaseUrl: string, v2BaseUrl: string }} The sanitized and resolved v1 and v2 base URLs ending with slashes.
- * @throws 500 if both URLs are missing.
- */
+/** Plausible v1 and v2 base URLs, each derived from the other when missing. Throws 500 without either. */
 export function resolvePlausibleUrls(v1ConfigUrl?: string, v2ConfigUrl?: string): { v1BaseUrl: string, v2BaseUrl: string } {
   let v1Base = v1ConfigUrl?.trim() || ''
   let v2Base = v2ConfigUrl?.trim() || ''

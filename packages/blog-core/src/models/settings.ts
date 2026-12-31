@@ -1,6 +1,4 @@
-/**
- * `settings/general` — site-wide branding and SEO metadata.
- */
+/** `settings/general` — site-wide branding and SEO metadata. */
 export interface ISettings {
   blogName: string
   blogDescription?: string

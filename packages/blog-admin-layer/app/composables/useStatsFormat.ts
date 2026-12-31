@@ -1,11 +1,5 @@
-/**
- * Stats formatting helpers for dashboards.
- * Provides compact number and duration formatting with safe fallbacks.
- */
+/** Compact number and duration labels for the dashboards. */
 export function useStatsFormat() {
-  /**
-   * Formats a number using compact notation (e.g. 1.2K, 3.4M).
-   */
   function formatCompactNumber(
     value: number | null | undefined,
     options: { maximumFractionDigits?: number, minimumFractionDigits?: number, fallback?: string } = {}
@@ -31,9 +25,6 @@ export function useStatsFormat() {
     return formatter.format(numberValue)
   }
 
-  /**
-   * Formats a duration in seconds into a `Xm Ys` string.
-   */
   function formatDuration(
     seconds: number | null | undefined,
     options: { fallback?: string } = {}

@@ -3,11 +3,7 @@ import { getDownloadURL, getStorage, ref as storageRef, uploadBytesResumable } f
 /** Raster formats we convert to webp. Vector (SVG) / animated (GIF) are uploaded as-is. */
 const RASTER = /^image\/(?:jpe?g|png|webp|bmp|avif|tiff?)$/i
 
-/**
- * Uploads an image to Firebase Storage, optimizing raster images to webp on the client first.
- * Returns the public download URL. Reuses the resumable-upload pattern that the settings logo
- * upload used inline; both the cover image and in-body editor images now go through here.
- */
+/** Uploads an image to Firebase Storage, converting raster images to WebP in the browser first. */
 export function useImageUpload() {
   const { $firebaseApp } = useNuxtApp()
 
@@ -15,11 +11,7 @@ export function useImageUpload() {
   const progress = ref(0)
   const error = ref('')
 
-  /**
-   * @param file       the picked image File
-   * @param pathPrefix Storage folder, e.g. `covers/my-slug` or `posts/my-slug`
-   * @returns the download URL of the stored (optimized) image
-   */
+  /** Resolves the download URL. `pathPrefix` is a Storage folder such as `covers/my-slug`. */
   async function upload(file: File, pathPrefix: string): Promise<string> {
     isUploading.value = true
     error.value = ''
