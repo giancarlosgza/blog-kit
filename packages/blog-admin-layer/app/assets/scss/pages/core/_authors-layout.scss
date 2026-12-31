@@ -3,12 +3,12 @@
 @layer pages {
   // Editor (create/edit)
   .author-editor {
-    grid-template-columns: minmax(0, 1fr) 22.75rem;
+    grid-template-columns: minmax(0, 1fr) var(--admin-editor-aside-width);
     align-items: start;
 
     & .author-editor-aside {
       position: sticky;
-      top: 5rem;
+      top: var(--admin-sticky-top);
     }
 
     @include m.media-query(1155) {

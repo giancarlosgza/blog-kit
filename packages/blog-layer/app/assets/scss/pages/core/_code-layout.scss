@@ -9,7 +9,7 @@
     border-radius: var(--cffy-radius-md);
     padding: 0;
     margin: 0;
-    transition: background-color 200ms var(--cffy-ease-decelerate),
+    transition: background-color var(--cffy-duration-200) var(--cffy-ease-decelerate),
       border 200ms var(--cffy-ease-decelerate);
 
     &:is(:hover) {
@@ -18,7 +18,7 @@
 
     & pre {
       margin: 0;
-      padding: .75rem 1rem;
+      padding: var(--cffy-space-12) var(--cffy-space-16);
       border-radius: var(--cffy-radius-md);
       overflow-x: auto;
     }

@@ -3,6 +3,9 @@
   :where(:root) {
     --cffy-outline-layout: transparent;
     --frosted-glass-shadow: inset 0 0 .5625rem 0 color-mix(in oklab, var(--cffy-color-brand-white-500) 25%, transparent);
+    --admin-editor-aside-width: 22.75rem;
+    --admin-side-sheet-width: 26.25rem;
+    --admin-sticky-top: 5rem;
     --corner-radius-large: 18px;
     --corner-radius-card: 25px;
     --corner-radius-card-increased: calc(var(--corner-radius-card) * 1.85);

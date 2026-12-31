@@ -3,12 +3,12 @@
 @layer pages {
   // Editor
   .settings-editor {
-    grid-template-columns: minmax(0, 1fr) 22.75rem;
+    grid-template-columns: minmax(0, 1fr) var(--admin-editor-aside-width);
     align-items: start;
 
     & .settings-editor-aside {
       position: sticky;
-      top: 5rem;
+      top: var(--admin-sticky-top);
     }
 
     @include m.media-query(1155) {
@@ -24,12 +24,12 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    block-size: 7.5rem;
+    block-size: var(--cffy-space-120);
     overflow: hidden;
     padding: var(--cffy-space-16);
     border: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
     border-radius: var(--cffy-radius-md);
-    background: repeating-conic-gradient(var(--cffy-outline-surface) 0 25%, transparent 0 50%) 50% / 1rem 1rem;
+    background: repeating-conic-gradient(var(--cffy-outline-surface) 0 25%, transparent 0 50%) 50% / var(--cffy-space-16) var(--cffy-space-16);
 
     & img {
       inline-size: 100%;

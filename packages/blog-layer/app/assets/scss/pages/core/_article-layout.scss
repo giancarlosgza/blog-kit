@@ -128,11 +128,11 @@ $prose-scope: ':not(:where([data-blog-widget], .blog-code-host, .code-container)
     // Lists
     & :is(ul, ol)#{$prose-scope} {
       margin-block-end: 0;
-      padding-inline-start: 1.5rem;
+      padding-inline-start: var(--cffy-space-24);
     }
 
     & li#{$prose-scope} {
-      padding-inline-start: .25rem;
+      padding-inline-start: var(--cffy-space-4);
 
       & + li {
         margin-block-start: var(--_prose-space-xs);
@@ -192,7 +192,7 @@ $prose-scope: ':not(:where([data-blog-widget], .blog-code-host, .code-container)
 
     // Raw blocks before Shiki hydrates
     & > pre {
-      padding: .75rem 1rem;
+      padding: var(--cffy-space-12) var(--cffy-space-16);
       font-family: var(--cffy-font-code), monospace;
       font-size: .9em;
       line-height: 1.6;
@@ -225,7 +225,7 @@ $prose-scope: ':not(:where([data-blog-widget], .blog-code-host, .code-container)
       font-size: var(--cffy-fs-sm);
 
       & :is(th, td) {
-        padding: .5rem .75rem;
+        padding: var(--cffy-space-8) var(--cffy-space-12);
         text-align: start;
         vertical-align: top;
         border: var(--cffy-border-width-sm) solid var(--_prose-border-color);

@@ -37,13 +37,13 @@
 
   .blog-hub-header {
     display: grid;
-    gap: 1.5rem;
+    gap: var(--cffy-space-24);
     align-items: end;
-    padding-block-end: 1.75rem;
+    padding-block-end: var(--cffy-space-28);
 
     @include m.media-breakpoint-up(md) {
       grid-template-columns: 1.2fr 1fr;
-      gap: 3rem;
+      gap: var(--cffy-space-48);
     }
 
     & .blog-hub-title {
@@ -53,8 +53,8 @@
     & .blog-hub-meta {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
-      padding-block-end: .25rem;
+      gap: var(--cffy-space-16);
+      padding-block-end: var(--cffy-space-4);
 
       & p {
         max-inline-size: 52ch;

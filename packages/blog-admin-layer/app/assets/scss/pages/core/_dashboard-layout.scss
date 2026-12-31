@@ -1,8 +1,10 @@
 @layer pages {
   .analytics-grid {
+    --_grid-min-height: 25rem;
+
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    min-height: 25rem;
+    min-height: var(--_grid-min-height);
 
     .analytics-grid-header {
       display: flex;
@@ -19,12 +21,13 @@
 
     .analytics-grid-item {
       --stat-width: 10%;
+      --_row-spacing: .35rem;
 
       display: flex;
       flex-direction: row;
       justify-content: space-between;
-      padding: .35rem var(--cffy-space-8);
-      margin-bottom: .35rem;
+      padding: var(--_row-spacing) var(--cffy-space-8);
+      margin-bottom: var(--_row-spacing);
       position: relative;
       border-radius: var(--cffy-radius-sm);
       cursor: pointer;
@@ -52,7 +55,7 @@
         opacity: 0;
         scale: 0.75;
         visibility: hidden;
-        transition: scale 500ms var(--cffy-ease-overshoot-soft),
+        transition: scale var(--cffy-duration-500) var(--cffy-ease-overshoot-soft),
           opacity 200ms var(--cffy-ease-decelerate),
           visibility 200ms var(--cffy-ease-decelerate);
       }
@@ -75,8 +78,8 @@
         position: absolute;
         top: 0;
         left: 0;
-        min-width: 1rem;
-        width: calc(var(--stat-width) - 3rem);
+        min-width: var(--cffy-space-16);
+        width: calc(var(--stat-width) - var(--cffy-space-48));
         max-width: 100%;
         height: 100%;
         z-index: 1;

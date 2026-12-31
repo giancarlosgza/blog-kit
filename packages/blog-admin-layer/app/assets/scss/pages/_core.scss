@@ -64,20 +64,17 @@
     }
   }
 
-  /*
-  * View Transitions
-  * CSS
-  */
+  // View transitions
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation-duration: 200ms;
+    animation-duration: var(--cffy-duration-200);
   }
 
   /* Post, Author & Headline */
   ::view-transition-group(selected-post),
   ::view-transition-group(selected-author),
   ::view-transition-group(selected-headline) {
-    animation-duration: 400ms;
+    animation-duration: var(--cffy-duration-400);
     animation-timing-function: var(--cffy-ease-emphasized);
   }
 

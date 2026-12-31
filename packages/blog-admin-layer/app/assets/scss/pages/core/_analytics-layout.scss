@@ -30,17 +30,18 @@
 
   .post-kpi {
     --_post-kpi-bg: color-mix(in srgb, var(--cffy-on-background) 5%, transparent);
+    --_post-kpi-padding-block: .625rem;
 
     display: grid;
     gap: var(--cffy-space-6);
-    padding: .625rem var(--cffy-space-12);
+    padding: var(--_post-kpi-padding-block) var(--cffy-space-12);
     border: 0;
     border-radius: var(--cffy-radius-md);
     background: var(--_post-kpi-bg);
     color: var(--cffy-on-background);
     text-align: start;
     cursor: pointer;
-    transition: background-color 200ms var(--cffy-ease-decelerate);
+    transition: background-color var(--cffy-duration-200) var(--cffy-ease-decelerate);
 
     &:hover {
       --_post-kpi-bg: color-mix(in srgb, var(--cffy-on-background) 9%, transparent);
@@ -88,6 +89,7 @@
 
     & li {
       --source-width: 0%;
+      --_source-padding: .625rem;
 
       position: relative;
       isolation: isolate;
@@ -95,8 +97,8 @@
       align-items: center;
       justify-content: space-between;
       gap: var(--cffy-space-8);
-      min-block-size: 2rem;
-      padding-inline: .625rem;
+      min-block-size: var(--cffy-space-32);
+      padding-inline: var(--_source-padding);
       border-radius: var(--cffy-radius-sm);
       overflow: hidden;
       font-size: var(--cffy-fs-3xs);
@@ -115,16 +117,20 @@
 
   // Top posts dashboard card
   .top-posts {
+    --_top-post-gap: .125rem;
+
     display: grid;
-    gap: .125rem;
+    gap: var(--_top-post-gap);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .top-post {
+    --_top-post-views-width: 5.25rem;
+
     display: grid;
-    grid-template-columns: 1.5rem 2.25rem minmax(0, 1fr) 4.5rem 5.25rem;
+    grid-template-columns: var(--cffy-space-24) var(--cffy-space-36) minmax(0, 1fr) var(--cffy-space-72) var(--_top-post-views-width);
     align-items: center;
     gap: var(--cffy-space-12);
     padding: var(--cffy-space-8);
@@ -141,8 +147,8 @@
     }
 
     & .top-post-thumb {
-      inline-size: 2.25rem;
-      block-size: 2.25rem;
+      inline-size: var(--cffy-space-36);
+      block-size: var(--cffy-space-36);
       border-radius: var(--cffy-radius-md);
       object-fit: cover;
       background: color-mix(in srgb, var(--_top-post-color, var(--cffy-muted-base-fixed)) 35%, var(--cffy-surface-body-pane));
@@ -150,7 +156,7 @@
 
     & .top-post-text {
       display: grid;
-      gap: .125rem;
+      gap: var(--_top-post-gap);
       min-inline-size: 0;
       line-height: 1.3;
     }
@@ -171,7 +177,7 @@
       grid-column: 5;
       display: grid;
       justify-items: end;
-      gap: .125rem;
+      gap: var(--_top-post-gap);
 
       & .badge {
         margin: 0;
@@ -179,7 +185,7 @@
     }
 
     @include m.media-query(600) {
-      grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr) auto;
+      grid-template-columns: var(--cffy-space-20) var(--cffy-space-36) minmax(0, 1fr) auto;
       gap: var(--cffy-space-8);
 
       & .top-post-spark {
