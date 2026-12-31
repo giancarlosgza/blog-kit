@@ -277,8 +277,6 @@
         }
 
         & .recommendations-chips {
-          --cffy-chip-radius: var(--cffy-radius-full);
-
           gap: var(--cffy-space-8);
           justify-content: safe center;
           scrollbar-width: none;
