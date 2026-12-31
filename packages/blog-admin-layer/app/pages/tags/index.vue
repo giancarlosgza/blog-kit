@@ -3,7 +3,6 @@ import type { IDialogDisplay, UiAlertToast } from '@colorffy/ui'
 import type { ITag } from '@giancarlosgza/blog-core'
 import type AppTagsDialog from '#admin/app/components/app/tags/TagsDialog.vue'
 import { useToast } from '@colorffy/ui'
-import { deleteDoc, doc } from 'firebase/firestore'
 
 /** Head */
 const { blogName } = useAppConfig().admin
@@ -34,7 +33,6 @@ useHead({
 })
 
 /** Data */
-const db = useFirestore()
 const selectedTag = ref<ITag | null>(null)
 const isDeleting = ref<boolean>(false)
 const tagDialog = useTemplateRef<InstanceType<typeof AppTagsDialog>>('tagDialog')
@@ -43,6 +41,7 @@ const confirmDeleteDialog = ref<IDialogDisplay | null>(null)
 /** Composables */
 const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
 const { onToastMessage } = useToast(toast)
+const { deleteTag } = useTags()
 const { isSyncing, syncTagCounts } = useSyncTagCounts()
 const {
   documents: tags,
@@ -101,11 +100,12 @@ async function confirmDelete() {
 
   isDeleting.value = true
   try {
-    await deleteDoc(doc(db, 'tags', selectedTag.value.id))
+    await deleteTag(selectedTag.value.id)
     onToastMessage('success', 'Tag deleted successfully')
     confirmDeleteDialog.value?.closeDialog()
     await fetchTags()
   } catch (err: unknown) {
+    console.log('Failed to delete tag:', err)
     onToastMessage('danger', err instanceof Error ? err.message : 'Failed to delete tag.')
   } finally {
     isDeleting.value = false

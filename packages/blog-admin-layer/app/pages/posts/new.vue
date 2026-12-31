@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore'
-
 /** Head */
 const { blogName, defaultColor } = useAppConfig().admin
 const route = useRoute()
@@ -36,7 +34,6 @@ useHead({
 })
 
 /** Data */
-const db = useFirestore()
 const error = ref<Error | null>(null)
 const isLoading = ref<boolean>(false)
 /** Prefill from AI plan */
@@ -50,6 +47,7 @@ const form = ref({
 const isSlugAuto = ref<boolean>(true)
 
 /** Composables */
+const { createPost } = useCreatePost()
 const { pendingFields, errors, validate } = useFormChecks(() => getPostCreateChecks(form.value))
 
 /** Watch */
@@ -72,22 +70,7 @@ async function onSaveForm() {
 
   isLoading.value = true
   try {
-    const postRef = doc(db, 'posts', id)
-    const existing = await getDoc(postRef)
-    if (existing.exists()) {
-      error.value = new Error('A post with this slug already exists.')
-      return
-    }
-
-    const now = Timestamp.now()
-    await setDoc(postRef, {
-      title: form.value.title || id,
-      color: form.value.color,
-      isPublished: false,
-      status: 'draft',
-      createdAt: now,
-      updatedAt: now
-    })
+    await createPost(id, form.value)
     await navigateTo(`/posts/${id}`)
   } catch (err: unknown) {
     error.value = new Error(err instanceof Error ? err.message : 'Failed to create post.')

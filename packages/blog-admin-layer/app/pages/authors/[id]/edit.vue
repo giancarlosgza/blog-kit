@@ -2,7 +2,6 @@
 import type { UiAlertToast } from '@colorffy/ui'
 import type { IAuthor } from '@giancarlosgza/blog-core'
 import { useToast } from '@colorffy/ui'
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 
 /** Head */
 const route = useRoute()
@@ -42,7 +41,6 @@ const paramsId = route.params.id
 if (typeof paramsId !== 'string' || !paramsId) {
   throw createError({ statusCode: 404, statusMessage: 'Page not found' })
 }
-const db = useFirestore()
 const error = ref<Error | null>(null)
 const isLoading = ref<boolean>(false)
 const isFetching = ref<boolean>(true)
@@ -60,6 +58,7 @@ const form = ref<IAuthor>({
 const { blogUrl } = useBlogUrl()
 const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
 const { onToastMessage } = useToast(toast)
+const { getAuthor, updateAuthor } = useAuthors()
 const { pendingFields, errors, validate } = useFormChecks(() => getAuthorFormChecks(form.value))
 const { changedCount, takeSnapshot, markSaved, discardChanges } = useFormChanges(
   () => ({ ...form.value }),
@@ -70,26 +69,13 @@ const { changedCount, takeSnapshot, markSaved, discardChanges } = useFormChanges
 
 useBreadcrumbLabel(() => author.value?.name)
 
-/** Computed */
-const trimmedName = computed(() => form.value.name.trim())
-
 /** Lifecycle */
 onMounted(async () => {
   try {
-    const snap = await getDoc(doc(db, 'authors', paramsId))
-    if (!snap.exists()) {
+    author.value = await getAuthor(paramsId)
+    if (!author.value)
       return
-    }
-    const data = snap.data() as IAuthor
-    author.value = { ...data, id: snap.id }
-    form.value = {
-      uid: snap.id,
-      name: data.name ?? '',
-      slug: data.slug ?? '',
-      photoURL: data.photoURL ?? '',
-      description: data.description ?? '',
-      profileLink: data.profileLink ?? ''
-    }
+    form.value = { uid: paramsId, ...authorFormFields(author.value) }
     markSaved()
   } catch (err: unknown) {
     error.value = err instanceof Error ? err : new Error('Failed to load author')
@@ -113,17 +99,7 @@ async function onUpdateForm() {
   const snapshot = takeSnapshot()
 
   try {
-    const payload: IAuthor = {
-      name: trimmedName.value,
-      slug: form.value.slug?.trim() || toSlug(form.value.name),
-      photoURL: form.value.photoURL?.trim() || '',
-      description: form.value.description?.trim() || '',
-      profileLink: form.value.profileLink?.trim() || ''
-    }
-    await setDoc(doc(db, 'authors', form.value.uid), {
-      ...payload,
-      updatedAt: serverTimestamp()
-    }, { merge: true })
+    await updateAuthor(form.value.uid, form.value)
 
     markSaved(snapshot)
     onToastMessage('success', 'Author updated successfully')
