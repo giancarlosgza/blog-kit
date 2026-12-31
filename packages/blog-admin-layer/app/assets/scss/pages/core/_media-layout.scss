@@ -373,6 +373,13 @@
     & .btn {
       white-space: nowrap;
     }
+
+    // The delete FAB replaces it at this width
+    @include m.media-query(992) {
+      & .media-selection-delete {
+        display: none;
+      }
+    }
   }
 
   .media-selection-enter-active,
