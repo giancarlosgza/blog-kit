@@ -1,7 +1,5 @@
-@use '@colorffy/css/scss/abstracts/mixins' as m;
-
 @layer pages {
-  // Inline sparkline (post performance chart, top posts rows)
+  // Inline sparkline (post performance chart)
   .sparkline {
     display: block;
     inline-size: 100%;
@@ -111,89 +109,6 @@
         inline-size: var(--source-width);
         z-index: -1;
         background: oklab(from var(--cffy-primary-a10) l a b/0.1);
-      }
-    }
-  }
-
-  // Top posts dashboard card
-  .top-posts {
-    --_top-post-gap: .125rem;
-
-    display: grid;
-    gap: var(--_top-post-gap);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .top-post {
-    --_top-post-views-width: 5.25rem;
-
-    display: grid;
-    grid-template-columns: var(--cffy-space-24) var(--cffy-space-36) minmax(0, 1fr) var(--cffy-space-72) var(--_top-post-views-width);
-    align-items: center;
-    gap: var(--cffy-space-12);
-    padding: var(--cffy-space-8);
-    border-radius: min(var(--cffy-shape-control), var(--cffy-shape-container));
-    color: inherit;
-    text-decoration: none;
-
-    &:is(a):hover {
-      background: var(--cffy-surface-container-high);
-
-      & .top-post-title {
-        text-decoration: underline;
-      }
-    }
-
-    & .top-post-thumb {
-      inline-size: var(--cffy-space-36);
-      block-size: var(--cffy-space-36);
-      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
-      object-fit: cover;
-      background: color-mix(in srgb, var(--_top-post-color, var(--cffy-muted-base-fixed)) 35%, var(--cffy-surface-body-pane));
-    }
-
-    & .top-post-text {
-      display: grid;
-      gap: var(--_top-post-gap);
-      min-inline-size: 0;
-      line-height: 1.3;
-    }
-
-    & .top-post-title {
-      overflow: hidden;
-      font-size: var(--cffy-fs-3xs);
-      font-weight: var(--cffy-fw-500);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    & .top-post-spark {
-      grid-column: 4;
-    }
-
-    & .top-post-views {
-      grid-column: 5;
-      display: grid;
-      justify-items: end;
-      gap: var(--_top-post-gap);
-
-      & .badge {
-        margin: 0;
-      }
-    }
-
-    @include m.media-query(600) {
-      grid-template-columns: var(--cffy-space-20) var(--cffy-space-36) minmax(0, 1fr) auto;
-      gap: var(--cffy-space-8);
-
-      & .top-post-spark {
-        display: none;
-      }
-
-      & .top-post-views {
-        grid-column: 4;
       }
     }
   }

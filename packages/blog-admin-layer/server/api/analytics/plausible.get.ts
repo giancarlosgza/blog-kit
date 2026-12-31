@@ -173,7 +173,7 @@ export default defineEventHandler(async (event): Promise<PlausibleDashboardRespo
     response.browserBreakdown = browsers.value.results.map(row => ({
       browser: row.dimensions[0] || null,
       visitors: row.metrics[0] ?? null
-    })) as any
+    }))
   } else {
     failures.push(`browser stats: ${browsers.reason?.message || browsers.reason}`)
     console.log('Plausible analytics: browser stats failed:', browsers.reason)
@@ -184,7 +184,7 @@ export default defineEventHandler(async (event): Promise<PlausibleDashboardRespo
     response.referrerBreakdown = referrers.value.results.map(row => ({
       referrer: row.dimensions[0] || null,
       visitors: row.metrics[0] ?? null
-    })) as any
+    }))
   } else {
     failures.push(`referrer stats: ${referrers.reason?.message || referrers.reason}`)
     console.log('Plausible analytics: referrer stats failed:', referrers.reason)

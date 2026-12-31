@@ -122,6 +122,11 @@ control role doesn't reach them. Set both to `var(--cffy-shape-control)` on `:ro
 - The login page shows Google first and opens the email form on request. The footer of the login and app approval
   pages moved below the card, so a custom page that used `.auth-card-footer` should put `.auth-footer` after
   `.auth-card`.
+- The dashboard has new cards. A custom page that used `AppStatsBounceRateChart`, `AppStatsBrowserDonut`,
+  `AppStatsChannelDonut`, `AppStatsBreakdownTable`, `AppStatsReferrerTable`, `AppStatsCountryTable`,
+  `AppStatsReferralLandingTable` or `AppStatsChart` should use `AppStatsRankedCard` or `AppStatsShareCard`.
+  `AppStatsTimeChart` takes `points` instead of `stats`, and `/api/analytics/top-posts` returns up to 10 posts
+  without their daily `series`.
 
 ### Upgrading a site to 0.5.0
 - The layers need Nuxt 4.6.1 or later and Node 24.15 or later (`@nuxtjs/robots` 7, `@nuxtjs/sitemap` 9 and

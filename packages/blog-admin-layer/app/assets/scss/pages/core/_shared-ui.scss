@@ -40,60 +40,40 @@
     }
   }
 
-  // Custom cards
+  // Stat card
   .card-stat {
-    --base-color: var(--cffy-primary-base-fixed);
-    --base-opacity: 0.35;
-    --_card-stat-gap: 1.15rem;
-    --_card-stat-padding: 1.25rem;
-    --_card-stat-border-color: transparent;
-
-    container: CardStatContainer / inline-size;
-    border: var(--cffy-border-width-sm) solid var(--_card-stat-border-color);
-
-    & i:is(.lead-icon) {
-      font-size: var(--cffy-fs-3xl);
-      padding: calc(var(--_card-stat-padding) - var(--cffy-space-8));
-      align-self: center;
-      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
-      background-color: oklab(from var(--base-color) l a b / var(--base-opacity));
-    }
-
-    & p {
-      &:is(.subtitle-1) {
-        font-weight: var(--cffy-fw-600);
-        font-family: var(--cffy-font-secondary);
-        font-size: var(--cffy-fs-2xl);
-        line-height: 1;
-        margin-bottom: 0;
-      }
-
-      &:is(.subtitle-2) {
-        font-size: var(--cffy-fs-base);
-        color: var(--cffy-muted-a10);
-        line-height: 1.25;
-      }
-    }
+    --_card-stat-value-line-height: 1.5rem;
+    --_card-stat-note-height: 1.25rem;
+    --_card-stat-badge-icon-size: .875rem;
+    --_card-stat-badge-padding: .125rem;
 
     & .card-body {
       display: flex;
-      gap: var(--_card-stat-gap);
-      padding: var(--_card-stat-padding);
-
-      & div:has(i) {
-        align-items: center;
-      }
+      flex-direction: column;
+      gap: var(--cffy-space-6);
+      padding: var(--cffy-space-12);
     }
 
-    @container CardStatContainer (width <=200px) {
-      & .card-body {
-        flex-direction: column;
-        gap: .55rem;
-        padding: var(--cffy-space-16);
+    & .card-stat-value {
+      line-height: var(--_card-stat-value-line-height);
+    }
 
-        & div:has(i) {
-          align-items: flex-start;
-        }
+    & .card-stat-note {
+      --cffy-badge-font-size: var(--cffy-fs-3xs);
+      --cffy-badge-font-weight: var(--cffy-fw-600);
+      --cffy-badge-icon-size: var(--_card-stat-badge-icon-size);
+      --cffy-badge-padding-block: var(--_card-stat-badge-padding);
+      --cffy-badge-padding-inline: var(--cffy-space-6);
+
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--cffy-space-4) var(--cffy-space-6);
+      min-block-size: var(--_card-stat-note-height);
+
+      & .badge {
+        margin: 0;
+        font-family: var(--cffy-font-primary);
       }
     }
   }

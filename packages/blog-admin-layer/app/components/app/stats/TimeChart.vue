@@ -1,253 +1,190 @@
 <script setup lang="ts">
 import type { ChartData, ChartOptions } from 'chart.js'
-import type { TimeseriesStats } from '#admin/shared/types/stats/timeseries'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { SeriesPoint } from '#admin/app/utils/stats'
 
 /** Interfaces */
 interface IProps {
-  stats?: TimeseriesStats[] | null
+  points?: SeriesPoint[]
+  label?: string
+  height?: string
   isLoading?: boolean | null
 }
 
 /** Props */
 const props = withDefaults(defineProps<IProps>(), {
-  stats: () => [],
+  points: () => [],
+  label: 'Visitors',
+  height: '18rem',
   isLoading: false
 })
 
+/** Composables */
+const colorMode = useColorMode()
+const { formatCompactNumber } = useStatsFormat()
+
 /** Data */
 const chartData = ref<ChartData<'line'>>({ labels: [], datasets: [] })
-const chartOptions = ref<ChartOptions<'line'>>()
-const chartTime = ref<{ refresh: () => void, getCanvas: () => HTMLCanvasElement | null } | null>(null)
-const colorMode = useColorMode()
-const systemMediaQuery = ref<MediaQueryList | null>(null)
+const chartOptions = ref<ChartOptions<'line'>>({})
 
 /** Computed */
-const hasStatsData = computed(() => (props.stats?.length ?? 0) > 0)
-const shouldShowEmptyState = computed(() => !props.isLoading && !hasStatsData.value)
+const unit = computed(() => seriesUnit(props.points.map(point => point.date)))
+const peakLabel = computed(() => {
+  const peak = props.points.reduce<SeriesPoint | null>((top, point) => !top || point.value > top.value
+    ? point
+    : top, null)
+  if (!peak?.value)
+    return ''
+  const preposition = { hour: 'at', day: 'on', month: 'in' }[unit.value]
+  return `Peak ${formatCount(peak.value)} ${preposition} ${formatSeriesDate(peak.date, unit.value)}`
+})
 
 /** Watch */
-watch(() => props.stats, () => {
-  if (import.meta.client)
-    updateChart()
-}, { immediate: true })
-watch(() => colorMode.value, () => {
-  if (import.meta.client) {
-    refreshChartTheme()
-    registerSystemThemeListener()
-  }
-}, { immediate: true })
+watch([
+  () => props.points,
+  () => colorMode.value
+], drawChart, { flush: 'post' })
 
 /** Lifecycle */
-onMounted(() => {
-  chartData.value = setChartData()
-  chartOptions.value = setChartOptions()
-  updateChart()
-  registerSystemThemeListener()
-})
-onBeforeUnmount(() => {
-  unregisterSystemThemeListener()
-})
+onMounted(drawChart)
 
 /** Methods */
-function setChartData(): ChartData<'line'> {
-  const documentStyle = getComputedStyle(document.documentElement)
+function drawChart(): void {
+  // Canvas draws light-dark() values as black, so an element resolves each color first
+  const probe = document.body.appendChild(document.createElement('span'))
+  const color = (value: string) => {
+    probe.style.color = value
+    return getComputedStyle(probe).color
+  }
+  const line = color('var(--cffy-secondary-base)')
+  const surface = color('var(--cffy-surface-body-pane)')
+  const muted = color('var(--cffy-muted-a10)')
+  const text = color('var(--cffy-on-background)')
+  const grid = color('color-mix(in oklab, var(--cffy-outline-surface) 45%, transparent)')
+  const font = { family: getComputedStyle(probe).fontFamily, size: 11 }
+  probe.remove()
 
-  return {
-    labels: [],
+  const last = props.points.length - 1
+
+  chartData.value = {
+    labels: props.points.map(point => formatSeriesDate(point.date, unit.value)),
     datasets: [
       {
-        label: 'Visitors',
-        data: [],
+        label: props.label,
+        data: props.points.map(point => point.value),
         fill: true,
-        tension: 0.2,
         borderWidth: 2,
-        borderJoinStyle: 'round' as const,
-        borderColor: documentStyle.getPropertyValue('--cffy-primary-a10'),
-        backgroundColor: `rgb(from ${documentStyle.getPropertyValue('--cffy-primary-base-fixed')} r g b / 0.20)`,
-        hoverBorderColor: documentStyle.getPropertyValue('--cffy-accent-a10'),
-        hoverBackgroundColor: `rgb(from ${documentStyle.getPropertyValue('--cffy-accent-base-fixed')} r g b / 1)`,
-        showLine: true,
-        indexAxis: 'x' as const
+        borderJoinStyle: 'round',
+        borderColor: line,
+        backgroundColor: `rgb(from ${line} r g b / 0.1)`,
+        clip: false,
+        pointRadius: props.points.map((_, index) => index === last
+          ? 5
+          : 0),
+        pointHoverRadius: 5,
+        pointBackgroundColor: line,
+        pointBorderColor: surface,
+        pointBorderWidth: 2,
+        pointHoverBackgroundColor: line,
+        pointHoverBorderColor: surface,
+        pointHoverBorderWidth: 2
       }
     ]
   }
-}
-function createGradientFill() {
-  const canvas = chartTime.value?.getCanvas()
-  if (!canvas)
-    return null
-
-  const ctx = canvas.getContext('2d')
-  if (!ctx)
-    return null
-
-  const documentStyle = getComputedStyle(document.documentElement)
-  const gradientFill = ctx.createLinearGradient(0, 0, 0, 300)
-  gradientFill.addColorStop(0, `rgb(from ${documentStyle.getPropertyValue('--cffy-primary-base-fixed')} r g b / 0.40)`)
-  gradientFill.addColorStop(1, `rgb(from ${documentStyle.getPropertyValue('--cffy-primary-base-fixed')} r g b / 0.05)`)
-
-  return gradientFill
-}
-function setChartOptions(): ChartOptions<'line'> {
-  const documentStyle = getComputedStyle(document.documentElement)
-  const textColor = documentStyle.getPropertyValue('--cffy-muted-a10')
-  const textColorSecondary = documentStyle.getPropertyValue('--cffy-muted-a10')
-  const surfaceBorder = documentStyle.getPropertyValue('--cffy-outline-button')
-  const gridColor = 'transparent'
-
-  return {
+  chartOptions.value = {
     maintainAspectRatio: false,
-    aspectRatio: 0.6,
+    interaction: { mode: 'index', intersect: false },
+    layout: {
+      padding: { top: 8, right: 8 }
+    },
     plugins: {
-      legend: {
-        labels: {
-          color: textColor
+      legend: { display: false },
+      tooltip: {
+        displayColors: false,
+        backgroundColor: text,
+        titleColor: surface,
+        bodyColor: surface,
+        titleFont: font,
+        bodyFont: font,
+        padding: 10,
+        cornerRadius: 8,
+        callbacks: {
+          label: ({ parsed }) => `${props.label}: ${formatCount(parsed.y ?? 0)}`
         }
       }
     },
     scales: {
       x: {
+        border: { display: false },
+        grid: { display: false },
         ticks: {
-          color: textColorSecondary
-        },
-        grid: {
-          display: false,
-          color: gridColor
+          color: muted,
+          font,
+          maxTicksLimit: 6,
+          maxRotation: 0
         }
       },
       y: {
-        ticks: {
-          color: textColorSecondary
-        },
+        beginAtZero: true,
+        border: { display: false },
         grid: {
-          color: surfaceBorder
+          color: grid
+        },
+        ticks: {
+          color: muted,
+          font,
+          maxTicksLimit: 4,
+          precision: 0,
+          callback: value => formatCompactNumber(Number(value))
         }
       }
     }
   }
 }
-function updateChart() {
-  if (!chartData.value) {
-    chartData.value = setChartData()
-  }
-
-  const labels = (props.stats ?? []).map(entry => entry?.date ?? '')
-  const visitors = (props.stats ?? []).map(entry => Number(entry?.visitors ?? 0))
-
-  chartData.value.labels = labels
-
-  if (chartData.value.datasets[0]) {
-    chartData.value.datasets[0].data = visitors
-
-    // Apply gradient fill if canvas is available
-    const gradientFill = createGradientFill()
-    if (gradientFill) {
-      chartData.value.datasets[0].backgroundColor = gradientFill
-    }
-
-    // Highlight the highest value point
-    const maxValue = Math.max(...visitors)
-    const documentStyle = getComputedStyle(document.documentElement)
-    const pointBackgroundColors = visitors.map(value =>
-      value === maxValue
-        ? documentStyle.getPropertyValue('--cffy-success-a10')
-        : documentStyle.getPropertyValue('--cffy-primary-a10')
-    )
-    const pointBorderColors = visitors.map(value =>
-      value === maxValue
-        ? documentStyle.getPropertyValue('--cffy-background')
-        : documentStyle.getPropertyValue('--cffy-background')
-    )
-    const pointRadii = visitors.map(value => value === maxValue ? 6 : 4)
-
-    chartData.value.datasets[0].pointBackgroundColor = pointBackgroundColors
-    chartData.value.datasets[0].pointBorderColor = pointBorderColors
-    chartData.value.datasets[0].pointRadius = pointRadii
-    chartData.value.datasets[0].pointHoverRadius = visitors.map(value => value === maxValue ? 8 : 5)
-  }
-
-  if (chartTime.value && typeof chartTime.value.refresh === 'function') {
-    chartTime.value.refresh()
-  }
-}
-
-/** Re-theme on color mode change */
-function refreshChartTheme() {
-  if (!chartData.value) {
-    chartData.value = setChartData()
-  }
-
-  const previousLabels = [...(chartData.value.labels ?? [])]
-  const previousData = [...(chartData.value.datasets[0]?.data ?? [])]
-
-  const themedData = setChartData()
-  themedData.labels = previousLabels
-  if (themedData.datasets[0]) {
-    themedData.datasets[0].data = previousData
-  }
-
-  chartData.value = themedData
-  chartOptions.value = setChartOptions()
-  updateChart()
-}
-function registerSystemThemeListener() {
-  if (!import.meta.client) {
-    return
-  }
-
-  if (colorMode.value === 'system') {
-    if (!systemMediaQuery.value) {
-      systemMediaQuery.value = window.matchMedia('(prefers-color-scheme: dark)')
-      systemMediaQuery.value.addEventListener('change', handleSystemThemeChange)
-    }
-  } else {
-    unregisterSystemThemeListener()
-  }
-}
-function unregisterSystemThemeListener() {
-  if (systemMediaQuery.value) {
-    systemMediaQuery.value.removeEventListener('change', handleSystemThemeChange)
-    systemMediaQuery.value = null
-  }
-}
-function handleSystemThemeChange() {
-  refreshChartTheme()
-}
 </script>
 
 <template>
-  <UiCard
-    variant="pane"
-  >
+  <UiCard variant="pane">
     <template #body>
-      <div class="analytics-grid">
-        <div class="analytics-grid-header">
-          <p class="subtitle-2">
-            <UiIconMaterial class="fs-xs text-primary iw-bold lh-base me-1" icon-code="&#xef4a;" />
-            Visitors
-          </p>
-        </div>
-
-        <div v-if="isLoading" class="text-center">
-          <UiIconMaterial class="text-muted animation-spin me-2" icon-code="&#xe9d0;" />
-        </div>
-        <UiEmpty
-          v-else-if="shouldShowEmptyState"
-          title="No visitors data yet"
-          subtitle="Traffic metrics will appear once analytics collects activity."
-          icon-code="&#xe26b;"
-        />
-        <ClientOnly v-else>
-          <IncludeChartCanvas
-            ref="chartTime"
-            type="line"
-            :data="chartData"
-            :options="chartOptions"
-            aria-label="Visitors over time line chart"
-          />
-        </ClientOnly>
+      <!-- Header -->
+      <div class="stats-card-header">
+        <h3 class="stats-card-title">
+          {{ props.label }} per {{ unit }}
+        </h3>
+        <span class="fs-3xs text-muted">{{ peakLabel }}</span>
       </div>
+
+      <!-- Loading -->
+      <UiBaseSkeleton
+        v-if="props.isLoading"
+        variant="thumbnail"
+        width="100%"
+        :height="props.height"
+      />
+
+      <!-- Empty -->
+      <UiEmpty
+        v-else-if="!props.points.length"
+        :title="`No ${props.label.toLowerCase()} data yet`"
+        subtitle="Traffic metrics will appear once analytics collects activity."
+        icon-code="&#xe01d;"
+      />
+
+      <!-- Chart -->
+      <ClientOnly v-else>
+        <IncludeChartCanvas
+          type="line"
+          :data="chartData"
+          :options="chartOptions"
+          :aria-label="`${props.label} per ${unit}. ${peakLabel}`"
+          :style="{ '--chart-height': props.height }"
+        />
+        <template #fallback>
+          <div
+            class="chart-canvas"
+            :style="{ '--chart-height': props.height }"
+          />
+        </template>
+      </ClientOnly>
     </template>
   </UiCard>
 </template>
