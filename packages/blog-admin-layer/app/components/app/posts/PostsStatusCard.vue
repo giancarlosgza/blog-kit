@@ -94,7 +94,7 @@ watch(status, () => {
             >
               <UiButton
                 variant="tonal"
-                color="neutral"
+                color="primary"
                 :text="status === 'published' ? 'Republish' : 'Publish'"
                 class="flex-grow-1"
                 fluid
@@ -109,7 +109,7 @@ watch(status, () => {
               <UiButtonMenu
                 id="status-publish-options"
                 variant="tonal"
-                color="neutral"
+                color="primary"
                 icon
                 tooltip-text="More publish options"
                 aria-label="More publish options"
@@ -283,7 +283,8 @@ watch(status, () => {
             <div v-if="!isAdmin || review?.resolved">
               <UiBadge
                 v-if="review?.resolved"
-                variant="tonal tonal-success"
+                variant="tonal"
+                color="success"
                 size="sm"
                 text="Resolved"
                 icon-code="&#xe5ca;"

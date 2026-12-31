@@ -123,6 +123,7 @@ defineExpose({ showDialog, closeDialog })
         title="Close new user dialog"
         aria-label="Close new user dialog"
         icon
+        rounded
         size="sm"
         @click="closeDialog"
       >

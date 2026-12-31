@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { UiAlertToast } from '@colorffy/ui'
+import type { IBreadcrumbMeta } from '#admin/app/utils/breadcrumb'
 import { useToast } from '@colorffy/ui'
 import { vOnClickOutside } from '@vueuse/components'
 import { NuxtLink } from '#components'
@@ -11,6 +12,7 @@ const route = useRoute()
 const router = useRouter()
 const { organization } = useAppConfig().admin
 const appVersion = useAppVersion()
+const breadcrumbLabel = useBreadcrumbLabelState()
 
 /** Data */
 const isMenuActive = ref<boolean>(false)
@@ -68,6 +70,11 @@ const menuSuggestionsItems = [
 ]
 
 /** Computed */
+const pageMeta = computed(() => route.meta as IBreadcrumbMeta)
+const breadcrumbItems = computed(() => getBreadcrumbItems(
+  pageMeta.value,
+  breadcrumbLabel.value?.path === route.path ? breadcrumbLabel.value.label : null
+))
 const userData = computed(() => ({
   displayName: user.value?.displayName || 'User',
   email: user.value?.email || '',
@@ -111,9 +118,21 @@ function handleSignOut(): void {
   >
     <UiNavbarToggle
       :collapsed="sidebarCollapse"
-      show-toggle-button
+      mobile-only
       @toggle="sidebarCollapse = !sidebarCollapse"
     />
+    <UiNavbarTitle :title="breadcrumbItems.length ? '' : pageMeta.pageTitle">
+      <template
+        v-if="breadcrumbItems.length"
+        #title
+      >
+        <UiBreadcrumb
+          :as="NuxtLink"
+          :items="breadcrumbItems"
+          :structured-data="false"
+        />
+      </template>
+    </UiNavbarTitle>
     <UiNavbarMobileMenu>
       <UiNavbarAvatar
         v-if="user"
@@ -259,7 +278,7 @@ function handleSignOut(): void {
         </UiPopoverMenuGroup>
       </template>
       <template #footer>
-        <span class="caption fw-600 text-truncate">{{ organization }}</span>
+        <span class="caption fw-600 text-truncate flex-grow-1">{{ organization }}</span>
         <span class="caption text-muted tabular-numbers">v{{ appVersion }}</span>
       </template>
     </UiPopoverMenu>

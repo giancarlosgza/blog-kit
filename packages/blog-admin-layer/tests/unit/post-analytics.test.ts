@@ -68,8 +68,8 @@ describe('deltaTone', () => {
   it('treats a rise as good', () => {
     expect(deltaTone(12)).toBe('success')
     expect(deltaTone(-6)).toBe('danger')
-    expect(deltaTone(0)).toBe('default')
-    expect(deltaTone(null)).toBe('default')
+    expect(deltaTone(0)).toBe('neutral')
+    expect(deltaTone(null)).toBe('neutral')
   })
 
   it('reverses for bounce rate', () => {

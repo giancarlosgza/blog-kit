@@ -236,7 +236,7 @@ function handleSystemThemeChange() {
           v-else-if="shouldShowEmptyState"
           title="No visitors data yet"
           subtitle="Traffic metrics will appear once analytics collects activity."
-          use-custom-icon
+          icon-code="&#xe26b;"
         />
         <ClientOnly v-else>
           <IncludeChartCanvas

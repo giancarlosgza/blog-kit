@@ -199,7 +199,7 @@ function openWebPage(path: string | null | undefined) {
           v-else
           title="No page data"
           subtitle="Breakdown data will appear once visitors explore your pages."
-          use-custom-icon
+          icon-code="&#xe26b;"
         />
       </div>
     </template>

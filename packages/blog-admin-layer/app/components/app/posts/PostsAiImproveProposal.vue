@@ -23,6 +23,7 @@ const { improveProposal, currentBodyHtml, applyImproveProposal, dismissImprovePr
         variant="text"
         size="sm"
         icon
+        rounded
         tooltip-text="Discard proposal"
         @click="dismissImproveProposal"
       >

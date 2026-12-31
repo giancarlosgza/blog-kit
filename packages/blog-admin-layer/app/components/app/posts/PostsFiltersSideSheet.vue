@@ -84,6 +84,7 @@ defineExpose({
         title="Close filters dialog"
         aria-label="Close filters dialog"
         icon
+        rounded
         size="sm"
         @click="closeDialog"
       >

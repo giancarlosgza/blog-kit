@@ -101,6 +101,7 @@ function toggleTag(tag: string | null): void {
           :variant="isSearchActive ? 'tonal' : 'outline'"
           :color="isSearchActive ? 'secondary' : undefined"
           icon
+          rounded
           size="sm"
           aria-label="Search posts"
           @click="commitSearch"
@@ -120,6 +121,7 @@ function toggleTag(tag: string | null): void {
         <UiButtonTooltip
           variant="outline"
           icon
+          rounded
           size="sm"
           tooltip-text="Filters"
           aria-label="Open filters"
@@ -265,6 +267,7 @@ function toggleTag(tag: string | null): void {
             <UiButtonTooltip
               variant="text"
               icon
+              rounded
               custom-class="text-neutral"
               size="sm"
               tooltip-text="Clear filters"

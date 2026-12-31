@@ -111,7 +111,8 @@ function markActive(): void {
           <div class="card-post-meta">
             <UiBadge
               v-if="badgeText"
-              variant="tonal tonal-accent"
+              variant="tonal"
+              color="accent"
               :text="badgeText"
               :icon-code="badgeIconCode"
             />

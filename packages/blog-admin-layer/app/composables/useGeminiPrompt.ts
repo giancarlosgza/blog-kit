@@ -35,10 +35,16 @@ export function useGeminiPrompt(loadingKeys: string[] = []) {
   )
   const error = ref<string | null>(null)
   const errorSafetyRating = ref<ISafetyRating[] | null>(null)
+  const lastRun = ref<{ task: string, seconds: number } | null>(null)
 
   function resetErrors(): void {
     error.value = null
     errorSafetyRating.value = null
+  }
+
+  /** Seconds the task took, only while it is the last one that finished. */
+  function thoughtFor(task: string): number | null {
+    return lastRun.value?.task === task ? lastRun.value.seconds : null
   }
 
   function parseSuggestionLines(text: string | null): string[] {
@@ -74,12 +80,16 @@ export function useGeminiPrompt(loadingKeys: string[] = []) {
       return
 
     resetErrors()
+    lastRun.value = null
+    const startedAt = Date.now()
     isLoading.value = true
     if (options.loadingKey)
       loadingState.value[options.loadingKey] = true
 
     try {
       await task()
+      if (options.loadingKey && !error.value)
+        lastRun.value = { task: options.loadingKey, seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)) }
     } catch (err: any) {
       error.value = getAiErrorMessage(err, options.errorMessage)
       // $fetch puts the server's createError({ data }) under err.data.data.
@@ -97,6 +107,7 @@ export function useGeminiPrompt(loadingKeys: string[] = []) {
     error,
     errorSafetyRating,
     resetErrors,
+    thoughtFor,
     parseSuggestionLines,
     generateAiText,
     generateAiJson,

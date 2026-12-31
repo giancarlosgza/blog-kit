@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ThemeColor } from '@colorffy/ui'
 import type { IRecommendationCoverage, IRecommendationVerdict } from '#admin/shared/models/recommendation'
 
 /** Interfaces */
@@ -35,12 +36,12 @@ const rows = computed(() => {
 })
 
 /** Methods */
-function verdictVariant(verdict: IRecommendationVerdict): string {
+function verdictColor(verdict: IRecommendationVerdict): ThemeColor {
   if (verdict.tag === 'Gap')
-    return 'tonal tonal-warning'
+    return 'warning'
   if (verdict.tag === 'New')
-    return 'tonal tonal-success'
-  return 'tonal tonal-secondary'
+    return 'success'
+  return 'secondary'
 }
 </script>
 
@@ -63,6 +64,7 @@ function verdictVariant(verdict: IRecommendationVerdict): string {
             custom-class="text-accent"
             size="sm"
             icon
+            rounded
             tooltip-text="Re-run analysis"
             aria-label="Re-run the coverage analysis"
             :loading="isRunning"
@@ -98,7 +100,6 @@ function verdictVariant(verdict: IRecommendationVerdict): string {
           v-else-if="!rows.length"
           title="No counts yet"
           :subtitle="`Nothing was read from ${sourceLabel}.`"
-          use-custom-icon
           icon-code="&#xe26b;"
         />
         <ul
@@ -149,7 +150,6 @@ function verdictVariant(verdict: IRecommendationVerdict): string {
           v-if="!verdicts.length"
           title="No verdicts yet"
           subtitle="Run the analysis and Gemini tells you which content to make more of."
-          use-custom-icon
           icon-code="&#xe65f;"
         />
         <div
@@ -165,7 +165,8 @@ function verdictVariant(verdict: IRecommendationVerdict): string {
           >
             <UiBadge
               :text="verdict.tag"
-              :variant="verdictVariant(verdict)"
+              variant="tonal"
+              :color="verdictColor(verdict)"
               size="sm"
               class="flex-shrink-0 mt-1"
             />

@@ -131,7 +131,7 @@ function sanitizeVisitors(value: number | null | undefined): number {
           v-else
           title="No entry journeys"
           subtitle="Journey data will appear once referred visitors land."
-          use-custom-icon
+          icon-code="&#xe26b;"
         />
       </div>
     </template>

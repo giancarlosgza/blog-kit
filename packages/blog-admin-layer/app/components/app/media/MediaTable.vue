@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { IDatatableColumn } from '@colorffy/ui'
 import type { IMediaFile, MediaUsageMap } from '#admin/shared/models/media'
 import { isImageFile, mediaExtension } from '#admin/app/utils/media-filters'
 import { formatBytes } from '#admin/shared/utils/media'
@@ -36,18 +35,15 @@ const emit = defineEmits<IMediaTableEmits>()
 const selected = defineModel<string[]>('selected', { default: () => [] })
 
 /** Data */
-const tableColumns: IDatatableColumn[] = [
+const tableColumns = useTableColumns([
   { key: 'name', label: 'File' },
   { key: 'folder', label: 'Folder' },
   { key: 'type', label: 'Type' },
   { key: 'size', label: 'Size' },
   { key: 'updated', label: 'Updated' },
   { key: 'uses', label: 'Usage' },
-  { key: 'actions', label: 'Actions', sortable: false }
-]
-
-/** Composables */
-const { formatDate, formatTitleDate } = useAdminDateFormat()
+  ACTIONS_COLUMN
+], ['name', 'uses'])
 
 /** Computed */
 const tableItems = computed<ITableItem[]>(() => props.files.map(file => ({
@@ -72,10 +68,9 @@ const selectedRows = computed<(string | number)[]>({
     :columns="tableColumns"
     :items="tableItems"
     :is-loading="props.isLoading && !props.files.length"
-    :skeleton-rows="8"
     :sortable="false"
     row-key="path"
-    table-class="table-bordered"
+    variant="transparent"
     selectable
     empty-state-title="No files"
     empty-state-subtitle="Nothing matches the current folder and filters."
@@ -119,29 +114,27 @@ const selectedRows = computed<(string | number)[]>({
       <span class="font-code">{{ formatBytes(item.size) }}</span>
     </template>
     <template #cell-updated="{ item }">
-      <span
-        class="text-muted fl-capitalize"
-        :title="formatTitleDate(item.updated)"
-      >
-        {{ formatDate(item.updated) }}
-      </span>
+      <AppTableDate :date="item.updated" />
     </template>
     <template #cell-uses="{ item }">
       <UiBadge
-        :variant="item.uses ? 'tonal tonal-default' : 'tonal tonal-warning'"
+        variant="tonal"
+        :color="item.uses ? 'neutral' : 'warning'"
         size="sm"
         :text="item.uses ? `${item.uses} ${item.uses === 1 ? 'use' : 'uses'}` : 'Unused'"
       />
     </template>
     <template #cell-actions="{ item }">
       <UiButtonTooltip
-        variant="chip"
-        text="Details"
-        tooltip-text="Show file details"
+        variant="text"
+        icon
+        rounded
+        :tooltip-text="`${item.name} details`"
+        :aria-label="`${item.name} details`"
         @click="emit('open', item.original)"
       >
         <template #icon>
-          <UiIconMaterial icon-code="&#xe8f4;" />
+          <UiIconMaterial icon-code="&#xe5cc;" />
         </template>
       </UiButtonTooltip>
     </template>

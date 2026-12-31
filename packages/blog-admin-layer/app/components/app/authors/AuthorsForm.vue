@@ -4,8 +4,10 @@ import type { IAuthor } from '@giancarlosgza/blog-core'
 /** Props */
 const props = withDefaults(defineProps<{
   isEditing?: boolean
+  errors?: Record<string, string[]>
 }>(), {
-  isEditing: false
+  isEditing: false,
+  errors: () => ({})
 })
 
 /** Model */
@@ -27,12 +29,6 @@ const {
 const trimmedName = computed(() => form.value.name?.trim() || '')
 const generatedSlug = computed(() => toSlug(form.value.name || ''))
 const isSlugAuto = computed(() => !form.value.slug || form.value.slug === generatedSlug.value)
-const missingFields = computed(() => {
-  const required: [string, unknown][] = [
-    ['Name', trimmedName.value]
-  ]
-  return required.filter(([, value]) => !value).map(([label]) => label)
-})
 
 /** Watch */
 watch(() => form.value.name, (newName, oldName) => {
@@ -102,6 +98,7 @@ function regenerateSlug() {
               placeholder="Ex. Jane Doe"
               size="sm"
               class="mb-0"
+              :error-messages="props.errors.name"
               required autofocus
             />
             <div class="d-grid gap-2">
@@ -253,14 +250,6 @@ function regenerateSlug() {
           </div>
         </template>
       </UiCard>
-
-      <!-- Status -->
-      <UiAlert
-        type="tonal"
-        :variant="missingFields.length ? 'warning' : 'success'"
-        size="sm"
-        :message="missingFields.length ? `Missing: ${missingFields.join(', ')}` : 'Ready to save'"
-      />
     </aside>
   </div>
 </template>

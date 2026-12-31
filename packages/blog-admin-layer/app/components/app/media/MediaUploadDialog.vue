@@ -89,6 +89,7 @@ defineExpose({
         title="Close upload dialog"
         aria-label="Close upload dialog"
         icon
+        rounded
         size="sm"
         @click="closeDialog"
       >

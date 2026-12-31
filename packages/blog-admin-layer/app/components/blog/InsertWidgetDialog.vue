@@ -95,6 +95,7 @@ function onModalClose() {
         :title="`Close ${dialogTitle.toLowerCase()} dialog`"
         :aria-label="`Close ${dialogTitle.toLowerCase()} dialog`"
         icon
+        rounded
         size="sm"
         @click="emit('close')"
       >

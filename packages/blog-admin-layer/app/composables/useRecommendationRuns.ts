@@ -1,4 +1,4 @@
-import type { IRecommendationPin, IRecommendationRun } from '#admin/shared/models/recommendation'
+import type { IRecommendationPin, IRecommendationRun, IRecommendationTurn } from '#admin/shared/models/recommendation'
 import { deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { useFirestore } from 'vuefire'
 import { RECOMMENDATIONS_COLLECTION } from '#admin/shared/models/recommendation'
@@ -23,6 +23,12 @@ export function useRecommendationRuns() {
     runs.value = [run, ...runs.value]
   }
 
+  function appendTurn(runId: string, turn: IRecommendationTurn): void {
+    const run = runs.value.find(item => item.id === runId)
+    if (run)
+      run.turns = [...(run.turns ?? []), turn]
+  }
+
   async function savePins(run: IRecommendationRun, pinned: IRecommendationPin[]): Promise<void> {
     if (!run.id)
       return
@@ -44,6 +50,7 @@ export function useRecommendationRuns() {
     hasNotDocs,
     fetchRuns: fetchDocs,
     prependRun,
+    appendTurn,
     savePins,
     removeRun
   }

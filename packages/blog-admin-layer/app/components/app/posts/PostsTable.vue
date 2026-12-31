@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import type { IDatatableColumn } from '@colorffy/ui'
 import type { IPost, PostStatus } from '@giancarlosgza/blog-core'
-import { breakpointsBootstrapV5, useBreakpoints } from '@vueuse/core'
 import { resolvePostStatus } from '#admin/shared/utils/post-status'
 
 /** Interfaces */
 interface IProps {
   posts?: IPost[] | null
   isLoading?: boolean | null
-  summary?: string | null
+  caption?: string
 }
 interface ITableItem {
   uuid?: string
@@ -27,7 +25,7 @@ interface ITableItem {
 const props = withDefaults(defineProps<IProps>(), {
   posts: null,
   isLoading: null,
-  summary: null
+  caption: undefined
 })
 
 /** Emit */
@@ -37,21 +35,19 @@ const emit = defineEmits<{
 
 /** Data */
 const { defaultAuthor } = useAppConfig().admin
-const tableColumns: IDatatableColumn[] = [
+const tableColumns = useTableColumns([
   { key: 'uuid', label: 'UUID', hidden: true },
   { key: 'title', label: 'Title' },
-  { key: 'description', label: 'Excerpt' },
+  { key: 'description', label: 'Excerpt', lines: 2, sortable: false },
   { key: 'slug', label: 'Slug' },
   { key: 'status', label: 'Status' },
   { key: 'date', label: 'Updated' },
-  { key: 'actions', label: 'Actions', sortable: false }
-]
-const breakpoints = useBreakpoints(breakpointsBootstrapV5)
-const isMobile = breakpoints.smallerOrEqual('sm')
+  ACTIONS_COLUMN
+], ['title', 'status'])
 
 /** Composables */
+const { isMobile } = useAppBreakpoints()
 const { blogUrl } = useBlogUrl()
-const { formatDate, formatTitleDate } = useAdminDateFormat()
 
 /** Computed */
 const tableItems = computed<ITableItem[]>(() => {
@@ -90,49 +86,37 @@ function handleViewPost(item: IPost): void {
     :columns="tableColumns"
     :items="tableItems"
     :is-loading="normalizedLoading"
-    :skeleton-rows="12"
-    table-class="table-bordered"
+    variant="transparent"
     sortable column-manager
+    :caption="props.caption"
     empty-state-title="No posts yet"
     empty-state-subtitle="Create your first post to get started."
     class="d-grid"
     :toolbar-button="{ variant: 'text' }"
   >
-    <template #controls>
-      <AppTableSummary :text="props.summary || `${tableItems.length} posts`" />
-    </template>
     <template #cell-uuid="{ item }">
-      <span
-        class="fw-500 text-muted"
-        :title="item.uuid || 'N/A'"
-      >
-        {{ item.uuid }}
-      </span>
+      <span class="text-muted">{{ item.uuid }}</span>
     </template>
     <template #cell-title="{ item }">
-      <span class="d-inline-flex align-items-center gap-2">
-        <UiIconMaterial
-          icon-code="&#xef42;"
-          :style="{ '--_bg-relative-base-color': item.color || '#e0e0e0', '--_bg-relative-alpha': 0.35 }"
-          class="fs-sm bg-relative-color initials-avatar mx-0"
-        />
-        <span class="d-inline-flex flex-column align-items-start gap-1 lh-sm">
-          <span class="fw-500">
-            {{ item.title || item.uuid }}
-          </span>
-          <span class="text-muted">
-            {{ item.author }}
-          </span>
-        </span>
-      </span>
+      <AppTableCell
+        :title="item.title || item.uuid"
+        :subtitle="item.author"
+        :to="`/posts/${item.uuid}`"
+        is-strong
+      >
+        <template #media>
+          <UiIconTile
+            icon-code="&#xef42;"
+            color="neutral"
+            size="xs"
+            class="bg-relative-color"
+            :style="{ '--_bg-relative-base-color': item.color || '#e0e0e0', '--_bg-relative-alpha': 0.35 }"
+          />
+        </template>
+      </AppTableCell>
     </template>
     <template #cell-description="{ item }">
-      <span
-        class="text-muted"
-        :title="item.shortText"
-      >
-        {{ truncateText(item.shortText, 50) }}
-      </span>
+      <span class="text-muted">{{ item.shortText || '-' }}</span>
     </template>
     <template #cell-slug="{ item }">
       <span class="text-link text-info">
@@ -143,63 +127,45 @@ function handleViewPost(item: IPost): void {
       <AppPostsStatusBadge :status="item.status" />
     </template>
     <template #cell-date="{ item }">
-      <span
-        class="text-muted fl-capitalize"
-        :title="formatTitleDate(item.date)"
-      >
-        {{ formatDate(item.date) }}
-      </span>
+      <AppTableDate :date="item.date" />
     </template>
     <template #cell-actions="{ item }">
-      <UiButtonGroup
-        class="flex-nowrap"
-        connected
+      <UiButtonMenu
+        :id="`post-${item.uuid}-actions`"
+        variant="text"
+        icon
+        rounded
+        placement="bottom-end"
+        :tooltip-text="`${item.title || 'Post'} actions`"
+        :aria-label="`${item.title || 'Post'} actions`"
+        :is-mobile="isMobile"
       >
-        <UiButtonTooltip
-          :id="`post-${item.uuid}-edit`"
-          variant="chip"
-          text="Edit"
-          tooltip-text="Edit post"
-          @click="handleEditPost(item.original)"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xe3c9;" />
-          </template>
-        </UiButtonTooltip>
-        <UiButtonMenu
-          :id="`post-${item.uuid}-actions`"
-          variant="chip"
-          icon
-          tooltip-text="View post actions"
-          :is-mobile="isMobile"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xe5d3;" />
-          </template>
-          <template #menu>
-            <UiButtonMenuItem
-              icon="&#xe3c9;"
-              item-text="Edit"
-              @click="handleEditPost(item.original)"
-            />
-            <template v-if="item.isPublished">
-              <UiButtonMenuDivider />
-              <UiButtonMenuItem
-                icon="&#xe89e;"
-                item-text="View on blog"
-                @click="handleViewPost(item.original)"
-              />
-            </template>
+        <template #icon>
+          <UiIconMaterial icon-code="&#xe5d4;" />
+        </template>
+        <template #menu>
+          <UiButtonMenuItem
+            icon="&#xe3c9;"
+            item-text="Edit"
+            @click="handleEditPost(item.original)"
+          />
+          <template v-if="item.isPublished">
             <UiButtonMenuDivider />
             <UiButtonMenuItem
-              icon="&#xe872;"
-              item-text="Delete"
-              is-destructive
-              @click="emit('delete', item.original)"
+              icon="&#xe89e;"
+              item-text="View on blog"
+              @click="handleViewPost(item.original)"
             />
           </template>
-        </UiButtonMenu>
-      </UiButtonGroup>
+          <UiButtonMenuDivider />
+          <UiButtonMenuItem
+            icon="&#xe872;"
+            item-text="Delete"
+            is-destructive
+            @click="emit('delete', item.original)"
+          />
+        </template>
+      </UiButtonMenu>
     </template>
   </UiDatatable>
 </template>

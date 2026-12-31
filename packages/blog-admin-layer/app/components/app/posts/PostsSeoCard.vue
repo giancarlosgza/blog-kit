@@ -24,7 +24,9 @@ const {
   upload
 } = useImageUpload()
 const {
+  isLoading: isAiLoading,
   loadingState,
+  thoughtFor,
   seoProposal,
   errorFor,
   safetyRatingsFor,
@@ -72,20 +74,26 @@ watch(imageFile, async (file) => {
           as="h3"
           gutter="none"
         />
-        <UiButtonTooltip
-          id="seo-ai"
-          variant="text"
-          size="sm"
-          icon
-          class="ai-trigger"
-          tooltip-text="Suggest SEO title and description with AI"
+        <AppAiStatus
+          label="Writing suggestions"
           :loading="loadingState.seo"
-          @click="suggestSeo"
+          :seconds="thoughtFor('seo')"
         >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
-          </template>
-        </UiButtonTooltip>
+          <UiButtonTooltip
+            id="seo-ai"
+            variant="text"
+            size="sm"
+            icon
+            rounded
+            tooltip-text="Suggest SEO title and description with AI"
+            :disabled="isAiLoading"
+            @click="suggestSeo"
+          >
+            <template #icon>
+              <UiIconMaterial icon-code="&#xe65f;" class="text-accent" />
+            </template>
+          </UiButtonTooltip>
+        </AppAiStatus>
       </div>
     </template>
     <template #body>
@@ -96,17 +104,7 @@ watch(imageFile, async (file) => {
           :safety-ratings="safetyRatingsFor('seo')"
         />
         <div
-          v-if="loadingState.seo"
-          class="d-grid gap-2"
-          role="status"
-          aria-label="SEO suggestions are being generated"
-        >
-          <div class="skeleton skeleton-ai-generation col-10" />
-          <div class="skeleton skeleton-ai-generation col-12" />
-          <div class="skeleton skeleton-ai-generation col-8" />
-        </div>
-        <div
-          v-else-if="seoProposal"
+          v-if="seoProposal"
           class="ai-panel d-grid gap-3 p-2"
         >
           <div class="d-flex justify-content-between align-items-center ps-1">
@@ -118,6 +116,7 @@ watch(imageFile, async (file) => {
               variant="text"
               size="sm"
               icon
+              rounded
               tooltip-text="Dismiss SEO suggestions"
               @click="dismissSeo"
             >

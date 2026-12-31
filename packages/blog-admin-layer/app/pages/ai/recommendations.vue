@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { IDialogDisplay, UiAlertToast } from '@colorffy/ui'
-import type { IRecommendationPin, IRecommendationPlanAction, IRecommendationRun, RecommendationKind } from '#admin/shared/models/recommendation'
+import type { IDialogDisplay, ITabItem, UiAlertToast } from '@colorffy/ui'
+import type { IRecommendationPin, IRecommendationPlanAction, IRecommendationRun, IRecommendationTurn, RecommendationKind } from '#admin/shared/models/recommendation'
 import { useToast } from '@colorffy/ui'
 import { RECOMMENDATIONS_SOURCE_LABEL, RECOMMENDATIONS_UNIT_LABEL } from '#admin/app/composables/useRecommendationsAi'
+import { findRecommendationTurn } from '#admin/app/utils/recommendation-turns'
 
 /** Head */
 const chips = useAppConfig().admin.ai.chips
@@ -34,9 +35,9 @@ useHead({
 
 /** Constants */
 const DESK_TABS = [
-  { id: 'topics', label: 'Topics', icon: '&#xebcc;' },
-  { id: 'coverage', label: 'Coverage', icon: '&#xe26b;' },
-  { id: 'plan', label: 'Plan', icon: '&#xe6aa;' }
+  { id: 'topics', label: 'Topics' },
+  { id: 'coverage', label: 'Coverage' },
+  { id: 'plan', label: 'Plan' }
 ]
 
 /** Data */
@@ -48,27 +49,28 @@ const activeRunId = ref<string | null>(null)
 const deskTab = ref<string>('topics')
 const draft = ref<string>('')
 const pendingPrompt = ref<string>('')
+const pendingRunId = ref<string | null>(null)
 const historyOpen = ref<boolean>(false)
 
 /** Composables */
+const { isMobile } = useAppBreakpoints()
 const { onToastMessage } = useToast(toast)
 const { formatDate } = useAdminDateFormat()
-const { runs, isLoading: isLoadingRuns, error: runsError, fetchRuns, prependRun, savePins, removeRun } = useRecommendationRuns()
-const { coverage, isLoadingCoverage, coverageError, loadCoverage, createRun, isLoading: isRunning, error, errorSafetyRating, resetErrors } = useRecommendationsAi()
+const { runs, isLoading: isLoadingRuns, error: runsError, fetchRuns, prependRun, appendTurn, savePins, removeRun } = useRecommendationRuns()
+const { coverage, isLoadingCoverage, coverageError, loadCoverage, createRun, continueRun, isLoading: isRunning, error, errorSafetyRating, resetErrors } = useRecommendationsAi()
 
 /** Computed */
 const activeRun = computed<IRecommendationRun | null>(() => runs.value.find(run => run.id === activeRunId.value) ?? null)
 const latestAnalysis = computed<IRecommendationRun | null>(() => runs.value.find(run => run.kind === 'analysis') ?? null)
-// Active run, or the newest run with boards
-const monthsSource = computed<IRecommendationRun | null>(() => {
-  if (activeRun.value?.response.months.length)
-    return activeRun.value
-  return runs.value.find(run => run.response.months.length) ?? null
-})
-const verdictsSource = computed<IRecommendationRun | null>(() => {
-  if (activeRun.value?.response.verdicts.length)
-    return activeRun.value
-  return latestAnalysis.value ?? runs.value.find(run => run.response.verdicts.length) ?? null
+// The month boards and verdicts follow the last answer of the open chat, or the newest chat that has them
+const monthsSource = computed<IRecommendationTurn | null>(() => findRecommendationTurn([activeRun.value, ...runs.value], 'months'))
+const verdictsSource = computed<IRecommendationTurn | null>(() => findRecommendationTurn([activeRun.value, latestAnalysis.value, ...runs.value], 'verdicts'))
+// The user can open another chat while Gemini answers
+const isTaskChatOpen = computed<boolean>(() => pendingRunId.value === activeRunId.value)
+const placeholder = computed<string>(() => {
+  if (activeRun.value)
+    return 'Ask a follow-up'
+  return isMobile.value ? 'Ask for post ideas' : 'Ask for post ideas, an angle on a trend or a gap in your tags'
 })
 const months = computed(() => monthsSource.value?.response.months ?? [])
 const verdicts = computed(() => verdictsSource.value?.response.verdicts ?? [])
@@ -91,8 +93,8 @@ const planActions: IRecommendationPlanAction[] = [
   { id: 'post', label: 'Generate post', icon: '&#xef42;' }
 ]
 const pinnedIds = computed(() => pins.value.map(pin => pin.id))
-const deskTabs = computed(() => DESK_TABS.map(tab => tab.id === 'plan' && pins.value.length
-  ? { ...tab, badge: { text: String(pins.value.length), variant: 'tonal tonal-secondary', size: 'sm' } }
+const deskTabs = computed<ITabItem[]>(() => DESK_TABS.map(tab => tab.id === 'plan' && pins.value.length
+  ? { ...tab, badge: { text: String(pins.value.length), variant: 'tonal', color: 'secondary', size: 'sm' } }
   : tab))
 
 /** Lifecycle */
@@ -105,15 +107,29 @@ onMounted(async () => {
 async function onSubmit(text: string, kind: RecommendationKind): Promise<void> {
   if (isRunning.value)
     return
-  pendingPrompt.value = text || (kind === 'analysis' ? `Analyze ${RECOMMENDATIONS_SOURCE_LABEL} for the next three months` : chips[0]?.prompt || '')
-  const run = await createRun(kind, text)
-  if (!run)
-    return
-  prependRun(run)
-  activeRunId.value = run.id ?? null
-  draft.value = ''
-  if (kind === 'analysis')
-    deskTab.value = 'coverage'
+  pendingPrompt.value = text || (kind === 'analysis' ? `Analyze ${RECOMMENDATIONS_SOURCE_LABEL} for the next three months` : chips[0]?.prompt ?? '')
+  pendingRunId.value = activeRunId.value
+
+  // An analysis is a report, so it always gets its own chat
+  if (activeRun.value?.id && kind === 'recommendations') {
+    const { id } = activeRun.value
+    const turn = await continueRun(activeRun.value, text)
+    if (!turn)
+      return
+    appendTurn(id, turn)
+  } else {
+    const run = await createRun(kind, text)
+    if (!run)
+      return
+    prependRun(run)
+    if (isTaskChatOpen.value) {
+      activeRunId.value = run.id ?? null
+      if (kind === 'analysis')
+        deskTab.value = 'coverage'
+    }
+  }
+  if (draft.value.trim() === text)
+    draft.value = ''
 }
 function onRerunAnalysis(): void {
   onSubmit(draft.value, 'analysis')
@@ -127,6 +143,7 @@ function onPickRun(id: string): void {
     deskTab.value = 'coverage'
 }
 function onNewChat(): void {
+  activeRunId.value = null
   draft.value = ''
   historyOpen.value = false
   resetErrors()
@@ -214,12 +231,13 @@ async function onCopyPlan(): Promise<void> {
           :active-run="activeRun"
           :is-loading-runs="isLoadingRuns"
           :is-running="isRunning"
+          :is-pending="isRunning && isTaskChatOpen"
           :is-history-open="historyOpen"
           :pending-prompt="pendingPrompt"
           :chips="chips"
-          placeholder="Ask for post ideas, an angle on a trend or a gap in your tags"
+          :placeholder="placeholder"
           :pinned-ids="pinnedIds"
-          :error-message="error"
+          :error-message="isTaskChatOpen ? error : null"
           :safety-ratings="errorSafetyRating"
           @toggle-history="historyOpen = !historyOpen"
           @new-chat="onNewChat"
@@ -236,9 +254,8 @@ async function onCopyPlan(): Promise<void> {
             <UiTabs
               v-model:active-tab="deskTab"
               :tabs="deskTabs"
-              pill-tabs
+              variant="underline"
               fluid
-              size="sm"
               aria-label="Trend desk views"
             />
           </div>

@@ -44,6 +44,11 @@ const {
   docsLimit: 20,
   orderByField: null
 })
+const { searchQuery, visibleItems, caption, noMatchesHint } = useListSearch(authors, {
+  itemLabel: 'authors',
+  hasMoreDocs,
+  toText: author => [author.name, author.slug, author.description].filter(Boolean).join(' ')
+})
 
 /** Lifecycle */
 onMounted(() => fetchAuthors())
@@ -90,9 +95,19 @@ onMounted(() => fetchAuthors())
     >
       <template #body>
         <AppAuthorsTable
-          :authors="authors"
+          :authors="visibleItems"
+          :caption="caption"
+          :no-matches-hint="noMatchesHint"
           :is-loading="isLoading"
-        />
+        >
+          <template #controls>
+            <AppListSearch
+              id="authors-search"
+              v-model:search="searchQuery"
+              item-label="authors"
+            />
+          </template>
+        </AppAuthorsTable>
       </template>
     </UiCard>
 
@@ -113,11 +128,6 @@ onMounted(() => fetchAuthors())
             <UiIconMaterial :icon-code="!hasMoreDocs ? '&#xea76;' : '&#xe863;'" />
           </template>
         </UiButton>
-      </div>
-      <div class="justify-items-md-end">
-        <p class="subtitle-2 text-muted mb-0">
-          Showing {{ authors?.length }} authors
-        </p>
       </div>
     </div>
 

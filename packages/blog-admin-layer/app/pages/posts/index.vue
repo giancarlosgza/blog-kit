@@ -82,9 +82,7 @@ const filters = computed<IPostFilters>(() => parsePostFilters(route.query))
 const hasFilterActive = computed<boolean>(() => hasActivePostFilters(filters.value))
 const filteredPosts = computed<IPost[]>(() => applyPostFilters(posts.value, filters.value, authors.value))
 const hasNoMatches = computed<boolean>(() => !isLoading.value && posts.value.length > 0 && !filteredPosts.value.length)
-const postsSummary = computed<string>(() => (filteredPosts.value.length === posts.value.length
-  ? `${posts.value.length} ${posts.value.length === 1 ? 'post' : 'posts'}`
-  : `${filteredPosts.value.length} of ${posts.value.length} posts`))
+const postsSummary = computed(() => formatListCaption('posts', filteredPosts.value.length, posts.value.length))
 const postsSummaryStats = computed(() => {
   const statuses = filteredPosts.value.map(post => resolvePostStatus(post))
   const countOf = (status: PostStatus) => statuses.filter(item => item === status).length.toLocaleString('en-US')
@@ -241,7 +239,6 @@ async function confirmDelete(): Promise<void> {
           v-if="hasNoMatches"
           title="No posts match these filters"
           subtitle="Try a different search term, or clear the filters to see every post."
-          use-custom-icon
           icon-code="&#xef42;"
         >
           <template #action>
@@ -266,7 +263,7 @@ async function confirmDelete(): Promise<void> {
           v-else
           :posts="filteredPosts"
           :is-loading="isLoading"
-          :summary="postsSummary"
+          :caption="postsSummary"
           @delete="askDelete"
         />
       </template>

@@ -87,6 +87,7 @@ defineExpose({
         title="Close request changes"
         aria-label="Close request changes"
         icon
+        rounded
         size="sm"
         @click="closeDialog"
       >

@@ -127,6 +127,7 @@ defineExpose({
         title="Close tag dialog"
         aria-label="Close tag dialog"
         icon
+        rounded
         size="sm"
         @click="closeDialog"
       >

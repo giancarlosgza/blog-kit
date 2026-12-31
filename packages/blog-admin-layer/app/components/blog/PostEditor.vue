@@ -270,6 +270,7 @@ async function onImageSelected(event: Event) {
               :color="action.active ? 'secondary' : undefined"
               size="sm"
               icon
+              rounded
               :class="{ 'text-neutral': !action.active }"
               :tooltip-text="action.label"
               :aria-label="action.label"
@@ -360,6 +361,7 @@ async function onImageSelected(event: Event) {
           title="Close link dialog"
           aria-label="Close link dialog"
           icon
+          rounded
           size="sm"
           @click="linkDialog?.closeDialog()"
         >

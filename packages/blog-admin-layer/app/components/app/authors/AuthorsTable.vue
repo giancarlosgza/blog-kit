@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { IDatatableColumn } from '@colorffy/ui'
 import type { IAuthor } from '@giancarlosgza/blog-core'
-import { breakpointsBootstrapV5, useBreakpoints } from '@vueuse/core'
 
 /** Interfaces */
 interface IProps {
   authors?: IAuthor[] | null
   isLoading?: boolean | null
+  caption?: string
+  noMatchesHint?: string | null
 }
 interface ITableItem {
   uuid?: string
@@ -22,26 +22,26 @@ interface ITableItem {
 /** Props */
 const props = withDefaults(defineProps<IProps>(), {
   authors: null,
-  isLoading: null
+  isLoading: null,
+  caption: undefined,
+  noMatchesHint: null
 })
 
 /** Data */
-const tableColumns: IDatatableColumn[] = [
+const tableColumns = useTableColumns([
   { key: 'uuid', label: 'UUID', hidden: true },
   { key: 'name', label: 'Name' },
-  { key: 'description', label: 'Description' },
+  { key: 'description', label: 'Description', lines: 2 },
   { key: 'slug', label: 'Slug' },
   { key: 'profile', label: 'Profile', sortable: false },
   { key: 'date', label: 'Date' },
-  { key: 'actions', label: 'Actions', sortable: false }
-]
+  ACTIONS_COLUMN
+], ['name'])
 const path = 'authors'
-const breakpoints = useBreakpoints(breakpointsBootstrapV5)
-const isMobile = breakpoints.smallerOrEqual('sm')
 
 /** Composables */
+const { isMobile } = useAppBreakpoints()
 const { blogUrl } = useBlogUrl()
-const { formatDate, formatTitleDate } = useAdminDateFormat()
 
 /** Computed */
 const tableItems = computed<ITableItem[]>(() => {
@@ -88,52 +88,40 @@ function handleEditAuthor(item: IAuthor): void {
     :columns="tableColumns"
     :items="tableItems"
     :is-loading="normalizedLoading"
-    :skeleton-rows="8"
-    table-class="table-bordered"
+    variant="transparent"
     sortable column-manager
-    empty-state-title="No authors yet"
-    empty-state-subtitle="Create your first author to attribute posts."
+    :caption="props.caption"
+    :empty-state-title="props.noMatchesHint ? 'No authors match' : 'No authors yet'"
+    :empty-state-subtitle="props.noMatchesHint ?? 'Create your first author to attribute posts.'"
     class="d-grid"
     :toolbar-button="{ variant: 'text' }"
   >
     <template #controls>
-      <AppTableSummary :text="`${tableItems.length} authors`" />
+      <slot name="controls" />
     </template>
     <template #cell-uuid="{ item }">
-      <span
-        class="fw-500 text-muted"
-        :title="item.uuid || 'N/A'"
-      >
-        {{ item.uuid }}
-      </span>
+      <span class="text-muted">{{ item.uuid }}</span>
     </template>
     <template #cell-name="{ item }">
-      <span class="d-inline-flex align-items-center gap-2">
-        <UiAvatar
-          v-if="item.photoURL"
-          :src="item.photoURL"
-          :alt="`${item.name || 'Author'} photo`"
-          class="mx-0"
-        />
-        <UiAvatar
-          v-else
-          :initials="getInitials(item.name)"
-          color="secondary"
-          variant="filled"
-          class="mx-0"
-        />
-        <span class="fw-500">
-          {{ item.name || 'N/A' }}
-        </span>
-      </span>
+      <AppTableCell
+        :title="item.name || 'Untitled'"
+        :to="`/authors/${item.uuid}/edit`"
+        is-strong
+      >
+        <template #media>
+          <UiAvatar
+            :src="item.photoURL || undefined"
+            :initials="getInitials(item.name)"
+            color="secondary"
+            variant="tonal"
+            alt=""
+            class="mx-0"
+          />
+        </template>
+      </AppTableCell>
     </template>
     <template #cell-description="{ item }">
-      <span
-        class="text-muted"
-        :title="item.description"
-      >
-        {{ truncateText(item.description, 60) }}
-      </span>
+      <span class="text-muted">{{ item.description || '-' }}</span>
     </template>
     <template #cell-slug="{ item }">
       <span
@@ -156,61 +144,43 @@ function handleEditAuthor(item: IAuthor): void {
       </span>
     </template>
     <template #cell-date="{ item }">
-      <span
-        class="text-muted fl-capitalize"
-        :title="formatTitleDate(item.date)"
-      >
-        {{ formatDate(item.date) }}
-      </span>
+      <AppTableDate :date="item.date" />
     </template>
     <template #cell-actions="{ item }">
-      <UiButtonGroup
-        class="flex-nowrap"
-        connected
+      <UiButtonMenu
+        :id="`author-${item.uuid}-actions`"
+        variant="text"
+        icon
+        rounded
+        placement="bottom-end"
+        :tooltip-text="`${item.name || 'Author'} actions`"
+        :aria-label="`${item.name || 'Author'} actions`"
+        :is-mobile="isMobile"
       >
-        <UiButtonTooltip
-          :id="`author-${item.uuid}-edit`"
-          variant="chip"
-          text="Edit"
-          tooltip-text="Edit author"
-          @click="handleEditAuthor(item.original)"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xe3c9;" />
-          </template>
-        </UiButtonTooltip>
-        <UiButtonMenu
-          :id="`author-${item.uuid}-actions`"
-          variant="chip"
-          icon
-          tooltip-text="View author actions"
-          :is-mobile="isMobile"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xe5d3;" />
-          </template>
-          <template #menu>
-            <UiButtonMenuItem
-              icon="&#xe3c9;"
-              item-text="Edit"
-              @click="handleEditAuthor(item.original)"
-            />
-            <UiButtonMenuDivider />
-            <UiButtonMenuItem
-              icon="&#xe89e;"
-              item-text="Visit on blog"
-              :disabled="!item.slug"
-              @click="handleViewAuthor(item.original)"
-            />
-            <UiButtonMenuItem
-              v-if="item.profileLink"
-              icon="&#xe157;"
-              item-text="Visit profile"
-              @click="handleViewProfile(item.original)"
-            />
-          </template>
-        </UiButtonMenu>
-      </UiButtonGroup>
+        <template #icon>
+          <UiIconMaterial icon-code="&#xe5d4;" />
+        </template>
+        <template #menu>
+          <UiButtonMenuItem
+            icon="&#xe3c9;"
+            item-text="Edit"
+            @click="handleEditAuthor(item.original)"
+          />
+          <UiButtonMenuDivider />
+          <UiButtonMenuItem
+            icon="&#xe89e;"
+            item-text="Visit on blog"
+            :disabled="!item.slug"
+            @click="handleViewAuthor(item.original)"
+          />
+          <UiButtonMenuItem
+            v-if="item.profileLink"
+            icon="&#xe157;"
+            item-text="Visit profile"
+            @click="handleViewProfile(item.original)"
+          />
+        </template>
+      </UiButtonMenu>
     </template>
   </UiDatatable>
 </template>

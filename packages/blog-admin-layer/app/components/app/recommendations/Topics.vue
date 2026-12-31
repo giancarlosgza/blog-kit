@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { IBadgeProps } from '@colorffy/ui'
 import type { IRecommendationMonth, IRecommendationPin, IRecommendationTheme } from '#admin/shared/models/recommendation'
 
 /** Interfaces */
@@ -21,12 +22,12 @@ const emit = defineEmits<IEmits>()
 function pinId(month: IRecommendationMonth, theme: IRecommendationTheme): string {
   return `theme:${month.name}:${theme.label}`
 }
-function badgeVariant(theme: IRecommendationTheme): string {
+function themeBadge(theme: IRecommendationTheme): Pick<IBadgeProps, 'variant' | 'color'> {
   if (theme.state === 'gap')
-    return 'tonal tonal-warning'
+    return { variant: 'tonal', color: 'warning' }
   if (theme.state === 'trend')
-    return 'tonal tonal-secondary'
-  return 'outline'
+    return { variant: 'tonal', color: 'secondary' }
+  return { variant: 'outline' }
 }
 function onToggle(month: IRecommendationMonth, theme: IRecommendationTheme): void {
   if (!props.canPin)
@@ -40,7 +41,6 @@ function onToggle(month: IRecommendationMonth, theme: IRecommendationTheme): voi
     v-if="!months.length"
     title="No month plan yet"
     subtitle="Start a chat or an analysis and the next three months appear here."
-    use-custom-icon
     icon-code="&#xebcc;"
   />
   <div
@@ -87,7 +87,7 @@ function onToggle(month: IRecommendationMonth, theme: IRecommendationTheme): voi
             <template #list-action>
               <UiBadge
                 :text="theme.badge"
-                :variant="badgeVariant(theme)"
+                v-bind="themeBadge(theme)"
                 size="sm"
               />
             </template>

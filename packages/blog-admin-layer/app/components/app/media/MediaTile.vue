@@ -73,7 +73,8 @@ const spec = computed<string>(() => `${mediaExtension(props.file)} · ${formatBy
       </button>
       <span class="media-tile-badge">
         <UiBadge
-          :variant="props.uses ? 'tonal tonal-default' : 'tonal tonal-warning'"
+          variant="tonal"
+          :color="props.uses ? 'neutral' : 'warning'"
           size="sm"
           :text="usesLabel"
         />

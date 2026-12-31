@@ -1,6 +1,6 @@
 import type { FieldValue, Timestamp } from 'firebase/firestore'
 
-/** A run is one Gemini call: either a list of ideas or a coverage analysis. */
+/** A message asks for a list of ideas or for a coverage analysis. */
 export type RecommendationKind = 'recommendations' | 'analysis'
 
 /** How a tag or theme reads against the next 90 days. */
@@ -64,15 +64,21 @@ export interface IRecommendationContext {
   source: string
 }
 
-export interface IRecommendationRun {
-  id?: string
+/** One question and its answer. */
+export interface IRecommendationTurn {
   kind: RecommendationKind
   prompt: string
   model: string
   response: IRecommendationResponse
+  createdAt?: Timestamp | number | Date | FieldValue | null
+}
+
+/** A saved chat. Its own fields are the first message and `turns` has the follow-ups. */
+export interface IRecommendationRun extends IRecommendationTurn {
+  id?: string
+  turns?: IRecommendationTurn[]
   pinned: IRecommendationPin[]
   context: IRecommendationContext
-  createdAt?: Timestamp | number | Date | FieldValue | null
   updatedAt?: Timestamp | number | Date | FieldValue | null
   createdBy?: { uid: string, name: string } | null
 }

@@ -1,0 +1,58 @@
+@use '@colorffy/css/scss/abstracts/mixins' as m;
+
+@layer pages {
+  // Save bar of the create and edit pages
+  .form-save-bar {
+    --_bar-max-width: 40rem;
+    --_bar-offset: var(--cffy-space-16);
+    --_navigation-bar-height: 5rem;
+
+    position: sticky;
+    bottom: var(--_bar-offset);
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cffy-space-8) var(--cffy-space-16);
+    max-inline-size: var(--_bar-max-width);
+    margin: var(--cffy-space-16) auto;
+    padding: var(--cffy-space-8) var(--cffy-space-8) var(--cffy-space-8) var(--cffy-space-20);
+    border-radius: var(--cffy-radius-full);
+    font-size: var(--cffy-fs-sm);
+    background-color: var(--cffy-frosted-glass-bg);
+    backdrop-filter: var(--cffy-frosted-glass-backdrop-filter);
+
+    & .form-save-bar-status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--cffy-space-4) var(--cffy-space-8);
+    }
+
+    & .form-save-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--cffy-space-4);
+      margin-inline-start: auto;
+    }
+
+    // Stays above the bottom navigation
+    @include m.media-query(1024) {
+      --_bar-offset: calc(var(--_navigation-bar-height) + var(--cffy-space-8));
+    }
+
+    @include m.media-query(600) {
+      padding: var(--cffy-space-12);
+      border-radius: var(--cffy-radius-xl);
+
+      & .form-save-bar-actions,
+      & .btn-group {
+        flex: 1 1 100%;
+      }
+
+      & .form-save-bar-actions .btn:not(.btn-icon) {
+        flex: 1;
+      }
+    }
+  }
+}

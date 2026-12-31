@@ -34,7 +34,7 @@ function selectColorMode(tabId: string): void {
     <UiTabs
       :tabs="colorModeTabs"
       :active-tab="activeTab"
-      pill-tabs
+      variant="pills"
       size="sm"
       rounded
       fit

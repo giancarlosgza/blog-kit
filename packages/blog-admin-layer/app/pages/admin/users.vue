@@ -53,6 +53,11 @@ const currentUser = useCurrentUser()
 const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
 const { onToastMessage } = useToast(toast)
 const { getAdmins, deleteAdmin, setRole } = useAdminUsers()
+const { searchQuery, visibleItems, caption, noMatchesHint } = useListSearch(users, {
+  itemLabel: 'users',
+  hasMoreDocs: hasMoreUsers,
+  toText: user => [user.displayName, user.name, user.email].filter(Boolean).join(' ')
+})
 
 /** Computed */
 const hasNotDocs = computed<boolean>(() => !isLoading.value && (!users.value || users.value.length < 1))
@@ -269,13 +274,23 @@ function handleUserCreated(message: string): void {
         <!-- Layout -->
         <AppUsersAdminsTable
           v-else
-          :users="users"
+          :users="visibleItems"
+          :caption="caption"
+          :no-matches-hint="noMatchesHint"
           :is-loading="isLoading"
           :current-user-id="currentUserId"
           @reload="fetchAdminUsers"
           @delete-user="openDeleteDialog"
           @set-role="openRoleDialog"
-        />
+        >
+          <template #controls>
+            <AppListSearch
+              id="users-search"
+              v-model:search="searchQuery"
+              item-label="users"
+            />
+          </template>
+        </AppUsersAdminsTable>
       </template>
     </UiCard>
 
@@ -296,11 +311,6 @@ function handleUserCreated(message: string): void {
             <UiIconMaterial :icon-code="!hasMoreUsers ? '&#xea76;' : '&#xe863;'" />
           </template>
         </UiButton>
-      </div>
-      <div class="justify-items-md-end">
-        <p class="subtitle-2 text-muted mb-0">
-          Showing {{ users.length }} users
-        </p>
       </div>
     </div>
 

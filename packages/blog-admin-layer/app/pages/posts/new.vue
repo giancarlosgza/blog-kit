@@ -13,6 +13,7 @@ definePageMeta({
   },
   pageTitle: 'Posts',
   backRoute: '/posts',
+  breadcrumb: 'Create post',
   middleware: ['auth']
 })
 useSeoMeta({
@@ -48,6 +49,9 @@ const form = ref({
 
 const isSlugAuto = ref<boolean>(true)
 
+/** Composables */
+const { pendingFields, errors, validate } = useFormChecks(() => getPostCreateChecks(form.value))
+
 /** Watch */
 watch(() => form.value.title, (value) => {
   if (isSlugAuto.value)
@@ -56,7 +60,7 @@ watch(() => form.value.title, (value) => {
 
 /** Methods */
 async function onSaveForm() {
-  if (isLoading.value)
+  if (isLoading.value || !validate())
     return
 
   error.value = null
@@ -99,26 +103,8 @@ async function onSaveForm() {
     <!-- Header -->
     <UiHeaderContent
       title="Create post"
-      subtitle="Pick a title and slug to start writing"
-      back-button back-button-label="Go back"
       view-transition-name="selected-headline"
-      @back="navigateTo('/posts')"
-    >
-      <template #actions>
-        <UiButton
-          type="submit"
-          form="post-form"
-          variant="filled"
-          text="Create post"
-          :loading="isLoading"
-          :disabled="!form.slug"
-        >
-          <template #icon>
-            <UiIconMaterial icon-code="&#xeb60;" />
-          </template>
-        </UiButton>
-      </template>
-    </UiHeaderContent>
+    />
 
     <div class="d-grid gap-3 mb-3">
       <!-- Error -->
@@ -134,13 +120,22 @@ async function onSaveForm() {
       <form
         id="post-form"
         action="#"
+        novalidate
         @submit.prevent="onSaveForm"
       >
         <AppPostsCreateForm
           v-model:form="form"
           v-model:slug-auto="isSlugAuto"
+          :errors="errors"
         />
       </form>
     </div>
+
+    <!-- Save bar -->
+    <AppFormSaveBar
+      form-id="post-form"
+      :pending-fields="pendingFields"
+      :is-loading="isLoading"
+    />
   </div>
 </template>

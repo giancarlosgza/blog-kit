@@ -6,21 +6,19 @@ interface IPostCreateForm {
   color: string
 }
 
+/** Props */
+const props = withDefaults(defineProps<{
+  errors?: Record<string, string[]>
+}>(), {
+  errors: () => ({})
+})
+
 /** Model */
 const form = defineModel<IPostCreateForm>('form', { required: true })
 const isSlugAuto = defineModel<boolean>('slugAuto', { default: true })
 
 /** Composables */
 const { blogHost } = useBlogUrl()
-
-/** Computed */
-const missingFields = computed(() => {
-  const required: [string, unknown][] = [
-    ['Title', form.value.title?.trim()],
-    ['Slug', form.value.slug?.trim()]
-  ]
-  return required.filter(([, value]) => !value).map(([label]) => label)
-})
 
 /** Methods */
 function onSlugInput(value: string | number | null): void {
@@ -53,6 +51,7 @@ function resetSlug(): void {
             placeholder="Ex. My new article"
             size="sm"
             class="mb-0"
+            :error-messages="props.errors.title"
             required autofocus
           />
         </template>
@@ -93,13 +92,15 @@ function resetSlug(): void {
             label="Slug"
             placeholder="Ex. my-new-article"
             size="sm"
-            class="mb-2"
+            class="mb-0"
+            :error-messages="props.errors.slug"
             required
             @update="onSlugInput"
-          />
-          <p class="fs-3xs text-muted text-break mb-0">
-            {{ blogHost }}/{{ form.slug || '…' }}
-          </p>
+          >
+            <template #caption>
+              <span class="text-break">{{ blogHost }}/{{ form.slug || '…' }}</span>
+            </template>
+          </UiInputText>
         </template>
       </UiCard>
 
@@ -165,14 +166,6 @@ function resetSlug(): void {
           </UiBadgeGroup>
         </template>
       </UiCard>
-
-      <!-- Status -->
-      <UiAlert
-        type="tonal"
-        :variant="missingFields.length ? 'warning' : 'success'"
-        size="sm"
-        :message="missingFields.length ? `Missing: ${missingFields.join(', ')}` : 'Ready to create'"
-      />
     </aside>
   </div>
 </template>

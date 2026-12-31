@@ -11,18 +11,19 @@ export const POST_STATUS_LABELS: Record<PostStatus, string> = {
 }
 
 export interface IPostStatusBadge {
-  variant: string
+  variant: 'filled' | 'tonal' | 'outline'
+  color?: 'neutral' | 'secondary' | 'warning' | 'success'
   iconCode?: string
   iconClass?: string
 }
 
 /** UiBadge presets per status, shared by the posts list, the review queue and the history. */
 export const POST_STATUS_BADGES: Record<PostStatus, IPostStatusBadge> = {
-  draft: { variant: 'tonal tonal-default' },
-  review: { variant: 'tonal tonal-secondary' },
-  changes: { variant: 'tonal tonal-warning' },
+  draft: { variant: 'tonal', color: 'neutral' },
+  review: { variant: 'tonal', color: 'secondary' },
+  changes: { variant: 'tonal', color: 'warning' },
   scheduled: { variant: 'outline', iconCode: '&#xe8b5;', iconClass: 'fs-sm text-secondary' },
-  published: { variant: 'success' }
+  published: { variant: 'filled', color: 'success' }
 }
 
 /** Quick reasons offered when requesting changes; the note carries the details. */

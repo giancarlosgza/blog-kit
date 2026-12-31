@@ -20,6 +20,7 @@ const badge = computed(() => POST_STATUS_BADGES[props.status])
 <template>
   <UiBadge
     :variant="badge.variant"
+    :color="badge.color"
     :size="props.size ?? undefined"
     :text="POST_STATUS_LABELS[props.status]"
     :icon-code="badge.iconCode ?? null"
