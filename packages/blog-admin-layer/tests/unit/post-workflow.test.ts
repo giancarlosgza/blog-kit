@@ -1,6 +1,7 @@
 import type { Transaction } from 'firebase-admin/firestore'
+import { Timestamp } from 'firebase-admin/firestore'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { postRef, readPostInTransaction, submitPostForReview, updatePostWorkflow } from '#admin/server/utils/postWorkflow'
+import { postRef, readPostInTransaction, submitPostForReview, toPostEvent, updatePostWorkflow } from '#admin/server/utils/postWorkflow'
 import { publishPostNow, schedulePost } from '#admin/server/utils/publishPost'
 import { createFakeFirestore } from './helpers/fakeFirestore'
 
@@ -49,5 +50,12 @@ describe('post reviews', () => {
     await fake.db.runTransaction(async (tx: Transaction) => updatePostWorkflow(tx, postRef(fake.db, 'live'), { status: 'review' }, { ...review, round: 3 }))
     expect(fake.store.get('posts/live')).toEqual({ title: 'Live', isPublished: true, status: 'review' })
     expect(fake.store.get('postReviews/live')).toMatchObject({ round: 3 })
+  })
+})
+
+describe('toPostEvent', () => {
+  it('returns only the history fields, with the date in Unix ms', () => {
+    const stored = { type: 'submitted', from: 'draft', to: 'review', note: 'Ready', actor: { ...actor, email: 'x@example.test' }, at: Timestamp.fromMillis(5), internal: 'x' }
+    expect(JSON.parse(JSON.stringify(toPostEvent('e1', stored as never)))).toEqual({ id: 'e1', type: 'submitted', from: 'draft', to: 'review', note: 'Ready', actor, at: 5 })
   })
 })

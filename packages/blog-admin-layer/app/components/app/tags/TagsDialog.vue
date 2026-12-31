@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { IDialogDisplay } from '@colorffy/ui'
 import type { ITag } from '@giancarlosgza/blog-core'
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 
 /** Interfaces */
 interface ITagsDialogEmits {
@@ -12,7 +11,6 @@ interface ITagsDialogEmits {
 const emit = defineEmits<ITagsDialogEmits>()
 
 /** Data */
-const db = useFirestore()
 const dialogRef = ref<IDialogDisplay | null>(null)
 const isLoading = ref<boolean>(false)
 const errorMessage = ref<string | null>(null)
@@ -21,10 +19,12 @@ const formName = ref<string>('')
 const formSlug = ref<string>('')
 const inputId = 'tag-name'
 
+/** Composables */
+const { createTag, updateTagSlug } = useTags()
+
 /** Computed */
 const isEditing = computed(() => !!editingId.value)
 const trimmedName = computed(() => formName.value.trim())
-const trimmedSlug = computed(() => formSlug.value.trim())
 const isSaveDisabled = computed(() => !trimmedName.value || isLoading.value)
 
 /** Watch */
@@ -47,26 +47,11 @@ async function saveTag(): Promise<void> {
   errorMessage.value = null
 
   try {
-    if (isEditing.value && editingId.value) {
-      await setDoc(doc(db, 'tags', editingId.value), {
-        slug: trimmedSlug.value || toSlug(formName.value),
-        updatedAt: serverTimestamp()
-      }, { merge: true })
+    if (editingId.value) {
+      await updateTagSlug(editingId.value, formSlug.value)
       emit('saved', 'Tag updated successfully')
     } else {
-      const id = trimmedName.value
-      const existing = await getDoc(doc(db, 'tags', id))
-      if (existing.exists()) {
-        errorMessage.value = 'A tag with this name already exists.'
-        return
-      }
-      await setDoc(doc(db, 'tags', id), {
-        name: id,
-        slug: trimmedSlug.value || toSlug(formName.value),
-        count: 0,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      })
+      await createTag(formName.value, formSlug.value)
       emit('saved', 'Tag created successfully')
     }
     closeDialog()

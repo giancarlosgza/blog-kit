@@ -2,7 +2,6 @@
 import type { UiAlertToast } from '@colorffy/ui'
 import type { IAuthor } from '@giancarlosgza/blog-core'
 import { useToast } from '@colorffy/ui'
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
 
 /** Head */
 const route = useRoute()
@@ -38,7 +37,6 @@ useHead({
 })
 
 /** Data */
-const db = useFirestore()
 const error = ref<Error | null>(null)
 const isLoading = ref<boolean>(false)
 const form = ref<IAuthor>({
@@ -52,10 +50,8 @@ const form = ref<IAuthor>({
 /** Composables */
 const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
 const { onToastMessage } = useToast(toast)
+const { createAuthor } = useAuthors()
 const { pendingFields, errors, validate } = useFormChecks(() => getAuthorFormChecks(form.value))
-
-/** Computed */
-const trimmedName = computed(() => form.value.name.trim())
 
 /** Methods */
 async function onSaveForm() {
@@ -66,18 +62,7 @@ async function onSaveForm() {
   error.value = null
 
   try {
-    const payload: IAuthor = {
-      name: trimmedName.value,
-      slug: form.value.slug?.trim() || toSlug(form.value.name),
-      photoURL: form.value.photoURL?.trim() || '',
-      description: form.value.description?.trim() || '',
-      profileLink: form.value.profileLink?.trim() || ''
-    }
-    await addDoc(collection(db, 'authors'), {
-      ...payload,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    })
+    await createAuthor(form.value)
 
     onToastMessage('success', 'Author saved successfully')
     setTimeout(() => {

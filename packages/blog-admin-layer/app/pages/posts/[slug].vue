@@ -1,15 +1,10 @@
 <script setup lang="ts">
 import type { UiAlertToast } from '@colorffy/ui'
-import type { IAuthor, IPost, IPostEvent, ISeries, ITag } from '@giancarlosgza/blog-core'
 import type AppPostsHistorySheet from '#admin/app/components/app/posts/PostsHistorySheet.vue'
 import type AppPostsPublishDialog from '#admin/app/components/app/posts/PostsPublishDialog.vue'
 import type AppPostsRequestChangesSheet from '#admin/app/components/app/posts/PostsRequestChangesSheet.vue'
-import type { IPostEditorForm } from '#admin/app/composables/usePostEditor'
-import type { IPostWorkflowResponse } from '#admin/app/composables/usePostWorkflow'
 import type { AdminRole } from '#admin/shared/models/admin'
 import { useToast } from '@colorffy/ui'
-import { postFeaturedPayload, postSeriesFormFields, postSeriesPayload } from '#admin/app/utils/post-series'
-import { canSubmitForReview, resolvePostStatus } from '#admin/shared/utils/post-status'
 
 /** Head */
 const route = useRoute()
@@ -45,38 +40,7 @@ useHead({
 })
 
 /** Data */
-const { defaultColor } = useAppConfig().admin
 const slug = computed(() => route.params.slug?.toString() || '')
-const error = ref<Error | null>(null)
-const hasLoaded = ref<boolean>(false)
-const body = ref<string>('')
-const form = ref<IPostEditorForm>({
-  title: '',
-  shortText: '',
-  authorId: '',
-  authorName: '',
-  authorUuid: '',
-  imageURL: '',
-  imageAlt: '',
-  color: defaultColor,
-  tags: [],
-  seoTitle: '',
-  seoDescription: '',
-  ogImageURL: '',
-  canonicalURL: '',
-  noindex: false,
-  seriesSlug: '',
-  seriesOrder: null,
-  isNewSeries: false,
-  newSeriesName: '',
-  newSeriesDescription: '',
-  featured: false,
-  featuredOrder: null
-})
-const historyEvents = ref<IPostEvent[]>([])
-const isLoadingHistory = ref<boolean>(false)
-const historyError = ref<string | null>(null)
-const requestChangesError = ref<string | null>(null)
 const publishDialog = useTemplateRef<InstanceType<typeof AppPostsPublishDialog>>('publishDialog')
 const historySheet = useTemplateRef<InstanceType<typeof AppPostsHistorySheet>>('historySheet')
 const requestChangesSheet = useTemplateRef<InstanceType<typeof AppPostsRequestChangesSheet>>('requestChangesSheet')
@@ -85,178 +49,76 @@ const requestChangesSheet = useTemplateRef<InstanceType<typeof AppPostsRequestCh
 const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
 const { onToastMessage } = useToast(toast)
 const { blogUrl } = useBlogUrl()
-const {
-  meta,
-  draftHtml,
-  isLoading,
-  isSaving,
-  load,
-  saveMeta,
-  saveDraft,
-  applyWorkflow
-} = usePostEditor(slug)
-const workflow = usePostWorkflow()
-const { refresh: refreshReviewCount } = useReviewQueueCount()
 const adminRole = useState<AdminRole | null>('adminRole', () => null)
 const currentUser = useCurrentUser()
 const {
-  documents: authorList,
-  fetchDocs: fetchAuthors
-} = useFirebaseCollection<IAuthor>({
-  collectionPath: 'authors',
-  orderByField: null,
-  docsLimit: 100
-})
+  meta,
+  form,
+  body,
+  authors,
+  tags,
+  series,
+  error,
+  isFetching,
+  isSaving,
+  pendingFields,
+  missingFields,
+  changedCount,
+  validate,
+  loadPost,
+  persistDraft,
+  applyWorkflow,
+  discardChanges
+} = usePostForm(slug)
 const {
-  documents: tagList,
-  fetchDocs: fetchTags
-} = useFirebaseCollection<ITag>({
-  collectionPath: 'tags',
-  orderByField: 'name',
-  orderDirection: 'asc',
-  docsLimit: 200
+  pending,
+  status,
+  isPublished,
+  isAdmin,
+  canSubmit,
+  submitLabel,
+  publishLabel,
+  events,
+  isLoadingEvents,
+  eventsError,
+  requestChangesError,
+  publish,
+  submit,
+  withdraw,
+  resolveNote,
+  unpublish,
+  cancelSchedule,
+  requestChanges,
+  loadEvents
+} = usePostActions({
+  slug,
+  post: meta,
+  role: adminRole,
+  validate,
+  persistDraft,
+  applyWorkflow,
+  notify: onToastMessage
 })
-const {
-  documents: seriesList,
-  fetchDocs: fetchSeries
-} = useFirebaseCollection<ISeries>({
-  collectionPath: 'series',
-  orderByField: 'name',
-  orderDirection: 'asc',
-  docsLimit: 200
-})
-const { createSeries } = providePostSeries()
-providePostAi(form, body, tagList)
-const { pendingFields, validate } = useFormChecks(() => getPostSaveChecks(form.value))
-const { changedCount, takeSnapshot, markSaved, discardChanges } = useFormChanges(
-  () => ({ ...form.value, body: body.value }),
-  ({ body: savedBody, ...savedForm }) => {
-    form.value = savedForm
-    body.value = savedBody
-  }
-)
 
 useBreadcrumbLabel(() => meta.value?.title)
 
 /** Computed */
-const selectedAuthor = computed(() => authorList.value.find(author => author.id === form.value.authorId) ?? null)
-const isFetching = computed(() => isLoading.value || !hasLoaded.value)
-const isPublished = computed(() => !!meta.value?.isPublished)
-const isAdmin = computed(() => adminRole.value === 'admin')
-const status = computed(() => resolvePostStatus(meta.value))
-const missingFields = computed(() => getPostMissingFields(form.value))
-const isBusy = computed(() => isSaving.value || !!workflow.pending.value)
-const canSubmit = computed(() => canSubmitForReview(status.value))
-const submitLabel = computed(() => (status.value === 'changes' ? 'Resubmit' : 'Submit for review'))
-const publishLabel = computed(() => {
-  if (status.value === 'review')
-    return 'Approve & publish'
-  if (status.value === 'scheduled')
-    return 'Publish now'
-  return isPublished.value ? 'Republish' : 'Publish'
-})
+const isBusy = computed(() => isSaving.value || !!pending.value)
 
 /** Lifecycle */
-onMounted(async () => {
-  try {
-    await Promise.all([load(), fetchAuthors(), fetchTags(), fetchSeries()])
-    if (meta.value) {
-      form.value.title = meta.value.title || ''
-      form.value.shortText = meta.value.shortText || ''
-      form.value.authorName = meta.value.authorName || meta.value.author || ''
-      form.value.authorUuid = meta.value.authorUuid || ''
-      form.value.imageURL = meta.value.imageURL || ''
-      form.value.color = meta.value.color || defaultColor
-      form.value.tags = meta.value.tags || []
-      Object.assign(form.value, postSeoFormFields(meta.value), postSeriesFormFields(meta.value))
-    }
-
-    if (form.value.authorUuid && authorList.value.some(author => author.id === form.value.authorUuid))
-      form.value.authorId = form.value.authorUuid
-    body.value = draftHtml.value
-    markSaved()
-  } catch (err: unknown) {
-    error.value = new Error(err instanceof Error ? err.message : 'Failed to load post')
-    console.log('Failed to load post:', err)
-  } finally {
-    hasLoaded.value = true
-  }
-})
+onMounted(() => loadPost())
 
 /** Methods */
-async function persistDraft() {
-  const snapshot = takeSnapshot()
-  const tags = [...form.value.tags]
-  const title = form.value.title.trim()
-  const seo = postSeoPayload(form.value)
-  const series = postSeriesPayload(form.value, seriesList.value)
-  const featured = postFeaturedPayload(form.value)
-  const selected = selectedAuthor.value
-  const authorFields: Partial<IPost> = selected
-    ? {
-        authorUuid: selected.id,
-        authorName: selected.name,
-        authorPhotoURL: selected.photoURL ?? '',
-        authorSlug: selected.slug ?? ''
-      }
-    : {
-        authorName: form.value.authorName,
-        ...(form.value.authorUuid ? { authorUuid: form.value.authorUuid } : {})
-      }
-  if (series.create)
-    await createSeries(series.create)
-  await saveMeta({
-    title: form.value.title,
-    shortText: form.value.shortText,
-    ...authorFields,
-    imageURL: form.value.imageURL,
-    imageAlt: form.value.imageAlt.trim() || title,
-    color: form.value.color,
-    tags,
-    ...seo.fields,
-    ...series.fields,
-    ...featured.fields
-  }, [...postCoverRemovals(meta.value, form.value.imageURL), ...seo.removed, ...series.removed, ...featured.removed])
-  await saveDraft(snapshot.body)
-  if (snapshot.isNewSeries) {
-    const savedSeries = { isNewSeries: false, seriesSlug: series.fields.seriesSlug ?? '', newSeriesName: '', newSeriesDescription: '' }
-    Object.assign(form.value, savedSeries)
-    markSaved({ ...snapshot, ...savedSeries })
-    await fetchSeries()
-    return
-  }
-  markSaved(snapshot)
-}
 async function onSaveDraft() {
   if (!meta.value || isBusy.value || !validate())
     return
   try {
     await persistDraft()
     onToastMessage('success', 'Draft saved')
-  } catch (err: any) {
-    onToastMessage('danger', err?.message || 'Failed to save.')
-  }
-}
-async function runWorkflow(action: () => Promise<IPostWorkflowResponse>, success: string, fallback: string, saveFirst = false): Promise<boolean> {
-  if (saveFirst && !validate())
-    return false
-  try {
-    if (saveFirst)
-      await persistDraft()
-    applyWorkflow(await action())
-    onToastMessage('success', success)
-    if (isAdmin.value)
-      refreshReviewCount()
-    return true
   } catch (err: unknown) {
-    onToastMessage('danger', workflowErrorMessage(err, fallback))
-    return false
+    console.log('Failed to save draft:', err)
+    onToastMessage('danger', err instanceof Error ? err.message : 'Failed to save.')
   }
-}
-function publishMessage(): string {
-  if (status.value === 'review')
-    return 'Approved and published'
-  return isPublished.value ? 'Republished' : 'Published'
 }
 async function leaveToPosts(): Promise<void> {
   const path = route.path
@@ -265,59 +127,29 @@ async function leaveToPosts(): Promise<void> {
     await navigateTo('/posts')
 }
 async function onPublish() {
-  if (await runWorkflow(() => workflow.publish(slug.value), publishMessage(), 'Failed to publish.', true))
+  if (await publish())
     await leaveToPosts()
 }
 function openSchedule() {
   publishDialog.value?.showDialog('schedule', toMillis(meta.value?.publishAt) || null)
 }
 async function onConfirmPublish(publishAt: number | null) {
-  if (await runWorkflow(() => workflow.publish(slug.value, publishAt), publishAt ? 'Scheduled' : publishMessage(), publishAt ? 'Failed to schedule.' : 'Failed to publish.', true)) {
+  if (await publish(publishAt)) {
     publishDialog.value?.closeDialog()
     await leaveToPosts()
   }
-}
-function onSubmit(note = '') {
-  return runWorkflow(() => workflow.submit(slug.value, note), status.value === 'changes' ? 'Resubmitted for review' : 'Submitted for review', 'Failed to submit.', true)
-}
-function onWithdraw() {
-  return runWorkflow(() => workflow.withdraw(slug.value), 'Withdrawn from review', 'Failed to withdraw.')
-}
-function onResolve() {
-  return runWorkflow(() => workflow.resolve(slug.value), 'Marked resolved', 'Failed to update the note.')
-}
-function onUnpublish() {
-  return runWorkflow(() => workflow.unpublish(slug.value), 'Unpublished', 'Failed to unpublish.')
-}
-function onCancelSchedule() {
-  return runWorkflow(() => workflow.unpublish(slug.value), 'Schedule cancelled', 'Failed to cancel the schedule.')
 }
 function openRequestChanges() {
   requestChangesError.value = null
   requestChangesSheet.value?.showDialog()
 }
 async function onRequestChanges(payload: { note: string, reasons: string[] }) {
-  requestChangesError.value = null
-  try {
-    applyWorkflow(await workflow.requestChanges(slug.value, payload.note, payload.reasons))
+  if (await requestChanges(payload.note, payload.reasons))
     requestChangesSheet.value?.closeDialog()
-    onToastMessage('success', 'Sent back to the author')
-    refreshReviewCount()
-  } catch (err: unknown) {
-    requestChangesError.value = workflowErrorMessage(err, 'Failed to request changes.')
-  }
 }
 async function openHistory() {
   historySheet.value?.showDialog()
-  isLoadingHistory.value = true
-  historyError.value = null
-  try {
-    historyEvents.value = (await workflow.fetchEvents(slug.value)).events
-  } catch (err: unknown) {
-    historyError.value = workflowErrorMessage(err, 'Failed to load the history.')
-  } finally {
-    isLoadingHistory.value = false
-  }
+  await loadEvents()
 }
 </script>
 
@@ -377,28 +209,28 @@ async function openHistory() {
         v-model:form="form"
         v-model:body="body"
         :slug="slug"
-        :authors="authorList"
-        :tags="tagList"
-        :series="seriesList"
+        :authors="authors"
+        :tags="tags"
+        :series="series"
         :is-published="isPublished"
         :is-saving="isBusy"
         :can-unpublish="isAdmin"
-        @unpublish="onUnpublish"
+        @unpublish="unpublish"
       >
         <template #status>
           <AppPostsStatusCard
             :post="meta"
             :role="adminRole"
             :current-uid="currentUser?.uid ?? null"
-            :pending="workflow.pending.value"
+            :pending="pending"
             :disabled="isSaving"
-            @submit="onSubmit"
-            @withdraw="onWithdraw"
-            @resolve="onResolve"
+            @submit="submit"
+            @withdraw="withdraw"
+            @resolve="resolveNote"
             @publish="onPublish"
             @schedule="openSchedule"
             @request-changes="openRequestChanges"
-            @cancel-schedule="onCancelSchedule"
+            @cancel-schedule="cancelSchedule"
             @history="openHistory"
           />
           <AppPostsPerformanceCard
@@ -428,7 +260,7 @@ async function openHistory() {
       :missing-fields="missingFields"
       :changed-count="changedCount"
       :is-loading="isSaving"
-      :disabled="!!workflow.pending.value"
+      :disabled="!!pending"
       @discard="discardChanges"
     >
       <template
@@ -460,7 +292,7 @@ async function openHistory() {
           v-else
           icon="&#xe163;"
           :item-text="submitLabel"
-          @click="onSubmit()"
+          @click="submit()"
         />
       </template>
     </AppFormSaveBar>
@@ -471,22 +303,22 @@ async function openHistory() {
       :post-title="form.title || slug"
       :is-approval="status === 'review'"
       :can-schedule="!isPublished"
-      :is-loading="workflow.pending.value === 'publish'"
+      :is-loading="pending === 'publish'"
       @confirm="onConfirmPublish"
     />
     <AppPostsRequestChangesSheet
       ref="requestChangesSheet"
       :post-title="form.title || slug"
-      :is-loading="workflow.pending.value === 'request-changes'"
+      :is-loading="pending === 'request-changes'"
       :error-message="requestChangesError"
       @send="onRequestChanges"
     />
     <AppPostsHistorySheet
       ref="historySheet"
       :post-title="form.title || slug"
-      :events="historyEvents"
-      :is-loading="isLoadingHistory"
-      :error-message="historyError"
+      :events="events"
+      :is-loading="isLoadingEvents"
+      :error-message="eventsError"
       :current-uid="currentUser?.uid ?? null"
     />
 
