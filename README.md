@@ -88,6 +88,20 @@ repository `blog-kit`, workflow `publish.yml`, environment `Development` and the
 permission. The `Development` environment must exist in the repository settings; it needs no secrets.
 `pnpm publish:layers` (with `npm login`) still works from a local checkout.
 
+### Restyling the corners
+Set Colorffy's three shape roles on `:root`, in the site's own CSS, to change every corner at once:
+
+```css
+:root {
+  --cffy-shape-container: var(--cffy-radius-xl); /* cards, panels, dialogs */
+  --cffy-shape-field: var(--cffy-radius-lg); /* inputs, selects, the post editor */
+  --cffy-shape-control: var(--cffy-radius-lg); /* buttons, tabs, clickable rows */
+}
+```
+
+`--corner-radius-large`, `--corner-radius-card` and `--corner-radius-card-increased` derive from the container
+role; set one only to size it apart. Avatars, badges and the floating bars stay round.
+
 ### Upgrading a site to the next release
 - `/api/blog/*` returns only the documented fields of posts, authors, tags, series and settings. Post review
   data (`status`, `publishAt`, `review`) and `imagePath` are gone, and so are custom fields a site stored in
@@ -97,6 +111,9 @@ permission. The `Development` environment must exist in the repository settings;
   admin, then run [`movePostReviews`](packages/blog-firebase/README.md#moving-post-reviews) once. Until it
   runs, reviews already in progress keep working but stay on the public documents. Sites that copied the
   rules need the new `postReviews` block.
+- The layers' corners follow Colorffy's shape roles. The defaults look the same; a site that already sets the
+  roles will see post cards, panels, thumbnails and editor previews follow them too. See
+  [Restyling the corners](#restyling-the-corners).
 
 ### Upgrading a site to 0.5.0
 - The layers need Nuxt 4.6.1 or later and Node 24.15 or later (`@nuxtjs/robots` 7, `@nuxtjs/sitemap` 9 and

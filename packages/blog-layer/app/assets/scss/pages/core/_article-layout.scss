@@ -166,7 +166,7 @@ $prose-scope: ':not(:where([data-blog-widget], .blog-code-host, .code-container)
       padding-inline: var(--_prose-space-sm);
       background-color: color-mix(in srgb, var(--cffy-muted-base-fixed) 10%, transparent);
       border-inline-start: var(--cffy-border-width-md) solid var(--cffy-muted-a10);
-      border-radius: 0 var(--cffy-radius-lg) var(--cffy-radius-lg) 0;
+      border-radius: 0 var(--cffy-shape-container) var(--cffy-shape-container) 0;
 
       & > * {
         margin-block: 0;
@@ -185,7 +185,7 @@ $prose-scope: ':not(:where([data-blog-widget], .blog-code-host, .code-container)
       color: var(--_prose-heading-color);
       background-color: var(--_prose-surface);
       border: var(--cffy-border-width-sm) solid var(--_prose-border-color);
-      border-radius: var(--cffy-radius-sm);
+      border-radius: min(var(--cffy-radius-sm), var(--cffy-shape-container));
       overflow-wrap: anywhere;
       cursor: text;
     }
@@ -198,7 +198,7 @@ $prose-scope: ':not(:where([data-blog-widget], .blog-code-host, .code-container)
       line-height: 1.6;
       background-color: var(--_prose-surface);
       border: var(--cffy-border-width-sm) solid var(--_prose-border-color);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       overflow-x: auto;
 
       & > code {

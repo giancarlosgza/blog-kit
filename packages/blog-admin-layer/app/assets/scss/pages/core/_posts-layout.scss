@@ -138,7 +138,7 @@
       aspect-ratio: 16 / 9;
       object-fit: cover;
       border: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
     }
 
     & .post-editor-social-image {
@@ -147,7 +147,7 @@
       aspect-ratio: 1.91 / 1;
       object-fit: cover;
       border: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
     }
 
     // Remove the textarea baseline gap
@@ -171,7 +171,7 @@
       display: inline-block;
       inline-size: var(--cffy-space-40);
       block-size: var(--cffy-space-40);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       background: var(--_post-editor-color, var(--cffy-muted-base-fixed));
     }
 
@@ -201,7 +201,7 @@
 
     max-inline-size: var(--_seo-max-width);
     border: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
-    border-radius: var(--cffy-radius-lg);
+    border-radius: var(--cffy-shape-container);
     background: var(--cffy-surface-body-pane);
     overflow: clip;
 

@@ -28,7 +28,7 @@
     overflow: hidden;
     padding: var(--cffy-space-16);
     border: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
-    border-radius: var(--cffy-radius-md);
+    border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
     background: repeating-conic-gradient(var(--cffy-outline-surface) 0 25%, transparent 0 50%) 50% / var(--cffy-space-16) var(--cffy-space-16);
 
     & img {

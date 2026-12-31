@@ -36,7 +36,7 @@
     gap: var(--cffy-space-6);
     padding: var(--_post-kpi-padding-block) var(--cffy-space-12);
     border: 0;
-    border-radius: var(--cffy-radius-md);
+    border-radius: min(var(--cffy-shape-control), var(--cffy-shape-container));
     background: var(--_post-kpi-bg);
     color: var(--cffy-on-background);
     text-align: start;
@@ -99,7 +99,7 @@
       gap: var(--cffy-space-8);
       min-block-size: var(--cffy-space-32);
       padding-inline: var(--_source-padding);
-      border-radius: var(--cffy-radius-sm);
+      border-radius: min(var(--cffy-radius-sm), var(--cffy-shape-container));
       overflow: hidden;
       font-size: var(--cffy-fs-3xs);
 
@@ -134,7 +134,7 @@
     align-items: center;
     gap: var(--cffy-space-12);
     padding: var(--cffy-space-8);
-    border-radius: var(--cffy-radius-md);
+    border-radius: min(var(--cffy-shape-control), var(--cffy-shape-container));
     color: inherit;
     text-decoration: none;
 
@@ -149,7 +149,7 @@
     & .top-post-thumb {
       inline-size: var(--cffy-space-36);
       block-size: var(--cffy-space-36);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       object-fit: cover;
       background: color-mix(in srgb, var(--_top-post-color, var(--cffy-muted-base-fixed)) 35%, var(--cffy-surface-body-pane));
     }

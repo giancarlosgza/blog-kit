@@ -35,7 +35,6 @@ const ASIDE_CARDS = [
               <UiBaseSkeleton
                 width="100%"
                 height="2.75rem"
-                custom-class="rounded-md"
               />
             </div>
             <div class="d-grid gap-2">
@@ -43,7 +42,6 @@ const ASIDE_CARDS = [
               <UiBaseSkeleton
                 width="100%"
                 height="5.5rem"
-                custom-class="rounded-md"
               />
             </div>
           </div>
@@ -73,7 +71,6 @@ const ASIDE_CARDS = [
                 :key="`toolbar-${index}`"
                 width="2rem"
                 height="2rem"
-                custom-class="rounded-md"
               />
             </div>
             <div class="d-grid gap-3">
@@ -153,7 +150,6 @@ const ASIDE_CARDS = [
               v-if="card.field"
               width="100%"
               height="2.5rem"
-              custom-class="rounded-md"
             />
             <div
               v-if="card.chips"

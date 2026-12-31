@@ -55,7 +55,7 @@
       font-size: var(--cffy-fs-3xl);
       padding: calc(var(--_card-stat-padding) - var(--cffy-space-8));
       align-self: center;
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       background-color: oklab(from var(--base-color) l a b / var(--base-opacity));
     }
 
@@ -101,7 +101,7 @@
   // AI panels (suggestions, proposals, generator)
   .ai-panel {
     border: var(--cffy-border-width-sm) solid var(--cffy-outline-surface);
-    border-radius: var(--cffy-radius-lg);
+    border-radius: var(--cffy-shape-container);
   }
 
   // AI trigger sits on the field's label line, aligned to the end

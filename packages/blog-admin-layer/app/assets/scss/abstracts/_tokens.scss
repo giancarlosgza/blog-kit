@@ -6,8 +6,8 @@
     --admin-editor-aside-width: 22.75rem;
     --admin-side-sheet-width: 26.25rem;
     --admin-sticky-top: 5rem;
-    --corner-radius-large: 18px;
-    --corner-radius-card: 25px;
+    --corner-radius-large: min(calc(var(--cffy-shape-container) * 1.5), 2.25rem);
+    --corner-radius-card: min(calc(var(--cffy-shape-container) * 25 / 12), 2.25rem);
     --corner-radius-card-increased: calc(var(--corner-radius-card) * 1.85);
   }
 

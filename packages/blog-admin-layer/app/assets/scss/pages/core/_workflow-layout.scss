@@ -25,7 +25,7 @@
     display: grid;
     gap: var(--cffy-space-8);
     padding: var(--cffy-space-12);
-    border-radius: var(--cffy-radius-md);
+    border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
     background: var(--_workflow-note-bg);
     color: var(--_workflow-note-color);
     font-size: var(--cffy-fs-3xs);
@@ -77,7 +77,7 @@
       flex: none;
       inline-size: var(--cffy-space-40);
       block-size: var(--cffy-space-40);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       object-fit: cover;
       background: color-mix(in srgb, var(--_review-post-color, var(--cffy-muted-base-fixed)) 35%, var(--cffy-surface-body-pane));
     }

@@ -1,8 +1,8 @@
 // Defaults; :where() lets the site's :root values win
 @layer abstracts.tokens {
   :where(:root) {
-    --corner-radius-large: 18px;
-    --corner-radius-card: 20px;
-    --corner-radius-card-increased: 30px;
+    --corner-radius-large: min(calc(var(--cffy-shape-container) * 1.5), 2.25rem);
+    --corner-radius-card: min(calc(var(--cffy-shape-container) * 5 / 3), 2.25rem);
+    --corner-radius-card-increased: min(calc(var(--cffy-shape-container) * 2.5), 3.5rem);
   }
 }

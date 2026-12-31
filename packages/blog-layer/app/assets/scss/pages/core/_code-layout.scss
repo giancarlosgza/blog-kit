@@ -6,7 +6,7 @@
     position: relative;
     background-color: var(--_code-container-bg-color);
     border: var(--cffy-border-width-sm) solid var(--_code-container-border-color);
-    border-radius: var(--cffy-radius-md);
+    border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
     padding: 0;
     margin: 0;
     transition: background-color var(--cffy-duration-200) var(--cffy-ease-decelerate),
@@ -19,7 +19,7 @@
     & pre {
       margin: 0;
       padding: var(--cffy-space-12) var(--cffy-space-16);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       overflow-x: auto;
     }
 

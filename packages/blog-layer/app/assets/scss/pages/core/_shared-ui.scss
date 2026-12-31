@@ -22,7 +22,7 @@
 
   .blog-color-mark {
     --_mark-size: 1.75rem;
-    --_mark-radius: var(--cffy-radius-md);
+    --_mark-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
     --_mark-border-color: var(--cffy-outline-surface);
 
     display: flex;

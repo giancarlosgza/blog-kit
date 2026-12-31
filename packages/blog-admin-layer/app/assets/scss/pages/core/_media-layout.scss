@@ -36,7 +36,7 @@
       block-size: var(--cffy-space-36);
       padding-inline: var(--_folder-padding);
       border: 0;
-      border-radius: var(--cffy-radius-md);
+      border-radius: var(--cffy-shape-control);
       background: transparent;
       color: var(--cffy-on-background);
       font-size: var(--cffy-fs-2xs);
@@ -165,7 +165,7 @@
     & .media-tile-frame {
       position: relative;
       aspect-ratio: 1;
-      border-radius: var(--cffy-radius-lg);
+      border-radius: var(--cffy-shape-container);
       overflow: clip;
       background: var(--cffy-surface-container-low);
       transition: box-shadow var(--cffy-duration-150) ease;
@@ -209,7 +209,7 @@
       block-size: var(--cffy-space-24);
       padding: 0;
       border: 0;
-      border-radius: var(--cffy-radius-sm);
+      border-radius: min(var(--cffy-radius-sm), var(--cffy-shape-control));
       background: color-mix(in srgb, var(--cffy-surface-overlay) 90%, transparent);
       color: transparent;
       box-shadow: 0 1px 3px rgb(0 0 0 / .18);
@@ -252,7 +252,7 @@
     & .media-tile-skeleton {
       aspect-ratio: 1;
       block-size: auto;
-      border-radius: var(--cffy-radius-lg);
+      border-radius: var(--cffy-shape-container);
     }
 
     &:hover .media-tile-preview img {
@@ -316,7 +316,7 @@
       flex: none;
       inline-size: var(--cffy-space-40);
       block-size: var(--cffy-space-40);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       overflow: clip;
       background: var(--cffy-surface-container-low);
 
@@ -426,7 +426,7 @@
     display: grid;
     place-items: center;
     aspect-ratio: 16 / 10;
-    border-radius: var(--cffy-radius-lg);
+    border-radius: var(--cffy-shape-container);
     overflow: clip;
     background: repeating-conic-gradient(var(--cffy-surface-container) 0 25%, transparent 0 50%) 50% / var(--cffy-space-16) var(--cffy-space-16);
 
@@ -484,7 +484,7 @@
       align-items: center;
       gap: var(--_usage-gap);
       padding: var(--cffy-space-8);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-shape-control), var(--cffy-shape-container));
       background: var(--cffy-surface-container-low);
       color: var(--cffy-on-background);
       font-size: var(--cffy-fs-2xs);
@@ -501,7 +501,7 @@
       flex: none;
       inline-size: var(--cffy-space-28);
       block-size: var(--cffy-space-28);
-      border-radius: var(--cffy-radius-sm);
+      border-radius: min(var(--cffy-radius-sm), var(--cffy-shape-container));
       background: var(--cffy-surface-container-high);
       font-size: var(--cffy-fs-sm);
     }

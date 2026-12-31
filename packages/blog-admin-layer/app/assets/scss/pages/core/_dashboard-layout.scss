@@ -29,7 +29,7 @@
       padding: var(--_row-spacing) var(--cffy-space-8);
       margin-bottom: var(--_row-spacing);
       position: relative;
-      border-radius: var(--cffy-radius-sm);
+      border-radius: min(var(--cffy-radius-sm), var(--cffy-shape-control));
       cursor: pointer;
 
       &:is(:hover) {
@@ -83,7 +83,7 @@
         max-width: 100%;
         height: 100%;
         z-index: 1;
-        border-radius: var(--cffy-radius-sm);
+        border-radius: min(var(--cffy-radius-sm), var(--cffy-shape-control));
         background-color: oklab(from var(--cffy-primary-a10) l a b / .10);
       }
     }

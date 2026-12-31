@@ -125,7 +125,7 @@
       flex-shrink: 0;
       padding: var(--cffy-space-4) var(--cffy-space-8);
       border: var(--cffy-border-width-sm) solid var(--cffy-muted-a20);
-      border-radius: var(--cffy-radius-md);
+      border-radius: min(var(--cffy-radius-md), var(--cffy-shape-container));
       font-family: var(--cffy-font-code);
       font-size: var(--cffy-fs-4xs);
       line-height: 1;
