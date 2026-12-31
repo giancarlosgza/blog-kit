@@ -1,3 +1,5 @@
+@use '@colorffy/css/scss/abstracts/mixins' as m;
+
 @layer pages {
   main:has(> .auth-page) {
     padding-bottom: 0;
@@ -5,7 +7,7 @@
 
   .auth-page {
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-template: 1fr auto / minmax(0, 1fr);
     justify-items: center;
     gap: var(--cffy-space-16);
     min-block-size: 100dvh;
@@ -25,6 +27,10 @@
     border-radius: var(--corner-radius-large);
     background-color: var(--cffy-surface-body-pane);
     box-shadow: var(--cffy-shadow-sm);
+
+    @include m.media-query(600) {
+      padding: var(--cffy-space-24);
+    }
 
     & .auth-card-heading {
       display: flex;
@@ -120,11 +126,8 @@
       flex-grow: 1;
     }
 
-    & .auth-current-name,
-    & .auth-current-email {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    & :is(.auth-current-name, .auth-current-email) {
+      overflow-wrap: anywhere;
     }
 
     & .auth-current-name {
@@ -160,7 +163,7 @@
       color: var(--cffy-muted-base);
     }
 
-    & .auth-current-footer {
+    & :is(.auth-current-header, .auth-current-footer) {
       display: flex;
       align-items: center;
       justify-content: space-between;
