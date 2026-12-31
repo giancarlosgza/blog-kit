@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { IPost, PostStatus } from '@giancarlosgza/blog-core'
+import type { IStaffPost, PostStatus } from '@giancarlosgza/blog-core'
 import { resolvePostStatus } from '#admin/shared/utils/post-status'
 import { NuxtLink } from '#components'
 
 /** Interfaces */
 interface IProps {
-  posts?: IPost[] | null
+  posts?: IStaffPost[] | null
   isLoading?: boolean | null
   busySlug?: string | null
   emptyTitle?: string
@@ -13,11 +13,11 @@ interface IProps {
   caption?: string
 }
 interface IEmits {
-  approve: [post: IPost]
-  requestChanges: [post: IPost]
-  schedule: [post: IPost]
-  publishNow: [post: IPost]
-  cancelSchedule: [post: IPost]
+  approve: [post: IStaffPost]
+  requestChanges: [post: IStaffPost]
+  schedule: [post: IStaffPost]
+  publishNow: [post: IStaffPost]
+  cancelSchedule: [post: IStaffPost]
 }
 interface ITableItem {
   uuid: string
@@ -31,7 +31,7 @@ interface ITableItem {
   round: number
   status: PostStatus
   publishAt: unknown
-  original: IPost
+  original: IStaffPost
 }
 
 /** Props */

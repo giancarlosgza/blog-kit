@@ -14,6 +14,37 @@ export const POSTS_MAX_LIMIT = 50
 // Bounds distinct cache entries; the web SDK has no offset, so a page reads page × size docs.
 export const POSTS_MAX_PAGE = 1000
 export const FEATURED_LIMIT = 3
+// Leaves out the workflow (`status`, `publishAt`, `review`): a live post can have a revision in review
+const POST_FIELDS = [
+  'slug',
+  'title',
+  'shortText',
+  'isPublished',
+  'createdAt',
+  'updatedAt',
+  'authorName',
+  'authorUuid',
+  'authorPhotoURL',
+  'authorSlug',
+  'author',
+  'imageAlt',
+  'imageURL',
+  'color',
+  'tags',
+  'seoTitle',
+  'seoDescription',
+  'ogImageURL',
+  'canonicalURL',
+  'noindex',
+  'seriesSlug',
+  'seriesOrder',
+  'featured',
+  'featuredOrder'
+] as const satisfies ReadonlyArray<keyof IPost>
+const AUTHOR_FIELDS = ['name', 'slug', 'description', 'photoURL', 'profileLink', 'username', 'createdAt', 'updatedAt'] as const satisfies ReadonlyArray<keyof IAuthor>
+const TAG_FIELDS = ['name', 'slug', 'count', 'createdAt', 'updatedAt'] as const satisfies ReadonlyArray<keyof ITag>
+const SERIES_FIELDS = ['name', 'slug', 'description', 'createdAt', 'updatedAt'] as const satisfies ReadonlyArray<keyof ISeries>
+const SETTINGS_FIELDS = ['blogName', 'blogDescription', 'blogKeywords', 'blogURL', 'logoURL', 'primaryColor', 'backgroundColor'] as const satisfies ReadonlyArray<keyof ISettings>
 
 /** Interfaces */
 export interface IPageSlice<T> {
@@ -59,6 +90,11 @@ export function serializeFirestore<T>(value: T): T {
   return value
 }
 
+/** Copies only the named fields, so nothing else stored in a document reaches the public API. */
+function pickFields(data: TFirestoreData, fields: readonly string[]): TFirestoreData {
+  return Object.fromEntries(fields.filter(field => data[field] !== undefined).map(field => [field, serializeFirestore(data[field])]))
+}
+
 /** Visibility */
 /** The one rule for public post visibility (drafts and unpublished posts never leave the server). */
 export function isPublishedPost(data: TFirestoreData | IPost | null | undefined): boolean {
@@ -79,23 +115,23 @@ export function toPublishedPosts(docs: Array<{ id: string, data: TFirestoreData 
 
 // Document id wins over a stored `id` field, matching what VueFire exposed.
 export function toPost(id: string, data: TFirestoreData): IPost {
-  return serializeFirestore({ ...data, id } as IPost)
+  return { ...pickFields(data, POST_FIELDS), id } as IPost
 }
 
 export function toAuthor(id: string, data: TFirestoreData): IAuthor {
-  return serializeFirestore({ ...data, id } as IAuthor)
+  return { ...pickFields(data, AUTHOR_FIELDS), id } as IAuthor
 }
 
 export function toTag(id: string, data: TFirestoreData): ITag {
-  return serializeFirestore({ ...data, id } as ITag)
+  return { ...pickFields(data, TAG_FIELDS), id } as ITag
 }
 
 export function toSettings(data: TFirestoreData): ISettings {
-  return serializeFirestore(data as unknown as ISettings)
+  return pickFields(data, SETTINGS_FIELDS) as unknown as ISettings
 }
 
 export function toSeries(id: string, data: TFirestoreData): ISeries {
-  return serializeFirestore({ ...data, id, slug: typeof data.slug === 'string' && data.slug ? data.slug : id } as ISeries)
+  return { ...pickFields(data, SERIES_FIELDS), id, slug: typeof data.slug === 'string' && data.slug ? data.slug : id } as ISeries
 }
 
 /** Series and featured */

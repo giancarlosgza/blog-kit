@@ -1,4 +1,4 @@
-import type { IPost, IPostEvent, IPostReview, PostStatus } from '@giancarlosgza/blog-core'
+import type { IPostEvent, IPostReview, IStaffPost, PostStatus } from '@giancarlosgza/blog-core'
 
 /** Workflow fields returned by every `/api/posts/*` workflow route. */
 export interface IPostWorkflowResponse {
@@ -11,7 +11,7 @@ export interface IPostWorkflowResponse {
 }
 
 /** Patches a post with a route response; cleared fields are dropped rather than set to null. */
-export function applyWorkflowResponse<T extends IPost>(post: T, response: IPostWorkflowResponse): T {
+export function applyWorkflowResponse<T extends IStaffPost>(post: T, response: IPostWorkflowResponse): T {
   const next = { ...post, status: response.status, isPublished: response.isPublished } as T
   if (response.publishAt)
     next.publishAt = response.publishAt

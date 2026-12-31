@@ -58,6 +58,22 @@ Any `onSchedule` option (`schedule`, `region`, `timeZone`, `memory`...) can be p
 initialized on the first run when the codebase has not done it. `publishDuePosts(db, now)` and
 `publishScheduledPost(db, slug, now)` are exported for custom triggers and tests.
 
+## Moving post reviews
+
+Older versions kept the review notes on `posts/{slug}`, which anyone can read once the post is published.
+`movePostReviews(db)` moves them to the staff-only `postReviews/{slug}` and returns the slugs it moved. Run it
+once, after deploying the rules and the admin, with credentials for the project; running it again is safe:
+
+```js
+// move-reviews.mjs
+import { movePostReviews } from '@giancarlosgza/blog-firebase'
+import { initializeApp } from 'firebase-admin/app'
+import { getFirestore } from 'firebase-admin/firestore'
+
+initializeApp()
+console.log(await movePostReviews(getFirestore()))
+```
+
 ## Development
 
 `pnpm test:rules` (from the repo root) runs the rules tests on the Firestore and Storage emulators.

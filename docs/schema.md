@@ -8,7 +8,7 @@ the admin (`@giancarlosgza/blog-admin-layer`); the blog only reads it. Rules and
 Readers must accept both (`useDateValue().normalizeDateValue` handles Date, Timestamp,
 `{ seconds }`, seconds or ms numbers and ISO strings).
 
-The database has 9 content collections, plus 3 server-only OAuth collections when the admin's MCP server is enabled.
+The database has 10 content collections, plus 3 server-only OAuth collections when the admin's MCP server is enabled.
 
 ---
 
@@ -79,7 +79,6 @@ Post metadata (listing cards, SEO, filters).
 | `featuredOrder` | `number` | *Optional*. Hero order among featured posts, lower first; ties fall back to newest first. |
 | `status` | `'draft' \| 'review' \| 'changes' \| 'scheduled' \| 'published'` | Editorial workflow state. Missing on legacy docs, where it is derived from `isPublished`. Only the server routes and the scheduler change it. |
 | `publishAt` | `Timestamp` | *Optional*. When a `scheduled` post goes live. |
-| `review` | `map` | *Optional*. The current review cycle: `round`, `submittedAt`, `submittedBy` (`{ uid, name }`), `note`, and after a change request `requestedAt`, `requestedBy`, `reasons`, `resolved`. |
 
 ### Subcollection: `posts/{slug}/events`
 Workflow history, written by the server only (admin routes, the MCP server and the scheduler).
@@ -121,7 +120,24 @@ Working copy of the body while editing in blog-admin. **Staff only** in the rule
 
 ---
 
-## 6. `tags`
+## 6. `postReviews`
+The current review cycle of a post. **Staff only**: a published post's own document is public, so its review notes live here. Written by the server only, and removed when the post is published, withdrawn, unpublished or deleted.
+
+* **Document ID**: Same slug as the `posts` document.
+
+| Field Name | Type | Description |
+| :--- | :--- | :--- |
+| `round` | `number` | 1 on the first submit, +1 on every resubmit after changes were requested. |
+| `submittedAt` | `Timestamp` | When it was submitted. |
+| `submittedBy` | `map` | `{ uid, name }`. |
+| `note` | `string` | *Optional*. The submitter's note, then the reviewer's change request. |
+| `requestedAt` / `requestedBy` | `Timestamp` / `map` | *Optional*. When changes were requested, and by whom. |
+| `reasons` | `string[]` | *Optional*. Quick reasons of the change request. |
+| `resolved` | `boolean` | *Optional*. The author marked the change request as addressed. |
+
+---
+
+## 7. `tags`
 Tag catalogue used by the tag chips, `/tags/[tag]` and the sitemap.
 
 * **Document ID**: Tag display name (e.g. `CSS`), the same value stored in `posts.tags`.
@@ -135,7 +151,7 @@ Tag catalogue used by the tag chips, `/tags/[tag]` and the sitemap.
 
 ---
 
-## 7. `series`
+## 8. `series`
 Ordered sets of posts, shown on `/series/[slug]` and in the series block of each part.
 
 * **Document ID**: URL slug (e.g. `color-basics`), the value stored in `posts.seriesSlug`.
@@ -149,7 +165,7 @@ Ordered sets of posts, shown on `/series/[slug]` and in the series block of each
 
 ---
 
-## 8. `settings`
+## 9. `settings`
 Site-wide configuration.
 
 ### Document: `general`
@@ -166,7 +182,7 @@ Site-wide configuration.
 
 ---
 
-## 9. `ai_recommendations`
+## 10. `ai_recommendations`
 Saved chats of the admin's AI recommendations page. **Staff only**.
 
 * **Document ID**: auto ID
@@ -246,6 +262,7 @@ Source: `packages/blog-firebase/firestore.rules`. Staff = authenticated user who
 | `posts` | Public when `isPublished == true`; staff always | Staff; editors cannot change the workflow fields (`isPublished`, `status`, `publishAt`, `review`) |
 | `postContents` | Public only when the parent `posts/{slug}` is published; staff always | Admin |
 | `postDrafts` | Staff | Staff |
+| `postReviews` | Staff | Nobody (server only) |
 | `authors` | Public | Staff |
 | `tags` | Public | Staff |
 | `series` | Public | Staff |

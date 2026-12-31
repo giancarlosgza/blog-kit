@@ -6,6 +6,7 @@ type Doc = Record<string, any>
 /** A tiny in-memory Firestore: just what the MCP tools and the submit workflow touch. */
 export function createFakeFirestore(initial: Record<string, Doc> = {}) {
   const store = new Map<string, Doc>(Object.entries(initial))
+  const root: { db?: Firestore } = {}
   let autoId = 0
 
   const merge = (current: Doc | undefined, changes: Doc) => {
@@ -29,6 +30,9 @@ export function createFakeFirestore(initial: Record<string, Doc> = {}) {
   const docRef = (path: string) => ({
     id: path.split('/').pop()!,
     path,
+    get firestore() {
+      return root.db
+    },
     collection: (name: string) => collectionRef(`${path}/${name}`),
     get: async () => snapshot(path)
   })
@@ -65,8 +69,11 @@ export function createFakeFirestore(initial: Record<string, Doc> = {}) {
             throw new Error(`NOT_FOUND: ${ref.path}`)
           writes.push(() => store.set(ref.path, merge(store.get(ref.path), data)))
         },
-        set: (ref: { path: string }, data: Doc) => {
-          writes.push(() => store.set(ref.path, merge(store.get(ref.path), data)))
+        set: (ref: { path: string }, data: Doc, options?: { merge?: boolean }) => {
+          writes.push(() => store.set(ref.path, merge(options?.merge ? store.get(ref.path) : undefined, data)))
+        },
+        delete: (ref: { path: string }) => {
+          writes.push(() => store.delete(ref.path))
         }
       })
       writes.forEach(write => write())
@@ -74,5 +81,6 @@ export function createFakeFirestore(initial: Record<string, Doc> = {}) {
     }
   }
 
-  return { db: db as unknown as Firestore, store }
+  root.db = db as unknown as Firestore
+  return { db: root.db, store }
 }

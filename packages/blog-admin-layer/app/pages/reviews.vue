@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import type { IDialogDisplay, UiAlertToast } from '@colorffy/ui'
-import type { IPost, PostStatus } from '@giancarlosgza/blog-core'
+import type { IStaffPost } from '@giancarlosgza/blog-core'
 import type AppPostsPublishDialog from '#admin/app/components/app/posts/PostsPublishDialog.vue'
 import type AppPostsRequestChangesSheet from '#admin/app/components/app/posts/PostsRequestChangesSheet.vue'
 import type { IPostWorkflowResponse } from '#admin/app/composables/usePostWorkflow'
 import { useToast } from '@colorffy/ui'
-import { where } from 'firebase/firestore'
-import { resolvePostStatus } from '#admin/shared/utils/post-status'
+import { resolvePostStatus, REVIEW_QUEUE_STATUSES } from '#admin/shared/utils/post-status'
 
 /** Interfaces */
 type ReviewTab = 'review' | 'changes' | 'scheduled' | 'all'
@@ -40,9 +39,8 @@ useHead({
 })
 
 /** Data */
-const QUEUE_STATUSES: PostStatus[] = ['review', 'changes', 'scheduled']
 const router = useRouter()
-const selectedPost = ref<IPost | null>(null)
+const selectedPost = ref<IStaffPost | null>(null)
 const busySlug = ref<string | null>(null)
 const requestChangesError = ref<string | null>(null)
 const publishDialog = useTemplateRef<InstanceType<typeof AppPostsPublishDialog>>('publishDialog')
@@ -54,23 +52,14 @@ const toast = ref<InstanceType<typeof UiAlertToast> | null>(null)
 const { onToastMessage } = useToast(toast)
 const workflow = usePostWorkflow()
 const { refresh: refreshReviewCount } = useReviewQueueCount()
-const {
-  documents: posts,
-  error,
-  isLoading,
-  fetchDocs: fetchPosts
-} = useFirebaseCollection<IPost>({
-  collectionPath: 'posts',
-  orderByField: null,
-  docsLimit: null
-})
+const { posts, error, isLoading, fetchQueue } = useReviewQueue()
 
 /** Computed */
 const tab = computed<ReviewTab>(() => {
   const value = route.query.tab
   return value === 'changes' || value === 'scheduled' || value === 'all' ? value : 'review'
 })
-const queue = computed(() => posts.value.filter(post => QUEUE_STATUSES.includes(resolvePostStatus(post))))
+const queue = computed(() => posts.value.filter(post => REVIEW_QUEUE_STATUSES.includes(resolvePostStatus(post))))
 const counts = computed(() => {
   const result: Record<ReviewTab, number> = { review: 0, changes: 0, scheduled: 0, all: queue.value.length }
   for (const post of queue.value)
@@ -114,20 +103,20 @@ onMounted(() => loadQueue())
 
 /** Methods */
 async function loadQueue(): Promise<void> {
-  await fetchPosts([where('status', 'in', QUEUE_STATUSES)])
+  await fetchQueue()
 }
 function selectTab(value: string | string[] | null): void {
   if (typeof value !== 'string')
     return
   router.replace({ query: { ...route.query, tab: value === 'review' ? undefined : value } })
 }
-function slugOf(post: IPost | null): string {
+function slugOf(post: IStaffPost | null): string {
   return post?.id ?? post?.slug ?? ''
 }
 function patchPost(slug: string, response: IPostWorkflowResponse): void {
   posts.value = posts.value.map(post => (slugOf(post) === slug ? applyWorkflowResponse(post, response) : post))
 }
-async function runAction(post: IPost, action: (slug: string) => Promise<IPostWorkflowResponse>, success: string, fallback: string): Promise<boolean> {
+async function runAction(post: IStaffPost, action: (slug: string) => Promise<IPostWorkflowResponse>, success: string, fallback: string): Promise<boolean> {
   const slug = slugOf(post)
   busySlug.value = slug
   try {
@@ -142,11 +131,11 @@ async function runAction(post: IPost, action: (slug: string) => Promise<IPostWor
     busySlug.value = null
   }
 }
-function openApprove(post: IPost): void {
+function openApprove(post: IStaffPost): void {
   selectedPost.value = post
   publishDialog.value?.showDialog('now')
 }
-function openSchedule(post: IPost): void {
+function openSchedule(post: IStaffPost): void {
   selectedPost.value = post
   publishDialog.value?.showDialog('schedule', toMillis(post.publishAt) || null)
 }
@@ -158,10 +147,10 @@ async function onConfirmPublish(publishAt: number | null): Promise<void> {
   if (await runAction(selectedPost.value, slug => workflow.publish(slug, publishAt), success, 'Failed to publish.'))
     publishDialog.value?.closeDialog()
 }
-function onPublishNow(post: IPost): void {
+function onPublishNow(post: IStaffPost): void {
   runAction(post, slug => workflow.publish(slug), 'Published', 'Failed to publish.')
 }
-function openRequestChanges(post: IPost): void {
+function openRequestChanges(post: IStaffPost): void {
   selectedPost.value = post
   requestChangesError.value = null
   requestChangesSheet.value?.showDialog()
@@ -183,7 +172,7 @@ async function onRequestChanges(payload: { note: string, reasons: string[] }): P
     busySlug.value = null
   }
 }
-function openCancelSchedule(post: IPost): void {
+function openCancelSchedule(post: IStaffPost): void {
   selectedPost.value = post
   cancelScheduleDialog.value?.showDialog()
 }

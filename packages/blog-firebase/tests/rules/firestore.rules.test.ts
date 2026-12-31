@@ -38,7 +38,8 @@ async function seedData() {
     await setDoc(doc(db, 'postContents', 'published-post'), { contents: '<p>Live</p>' })
     await setDoc(doc(db, 'postContents', 'draft-post'), { contents: '<p>Old</p>' })
     await setDoc(doc(db, 'postDrafts', 'published-post'), { contents: '<p>WIP</p>' })
-    await setDoc(doc(db, 'posts', 'review-post'), { title: 'Review', isPublished: false, status: 'review', review: { round: 1 } })
+    await setDoc(doc(db, 'posts', 'review-post'), { title: 'Review', isPublished: false, status: 'review' })
+    await setDoc(doc(db, 'postReviews', 'published-post'), { round: 1, note: 'Internal note' })
     await setDoc(doc(db, 'posts', 'draft-post', 'events', 'event-1'), { type: 'submitted', from: 'draft', to: 'review', actor: { uid: EDITOR_UID, name: 'Editor' } })
     await setDoc(doc(db, 'authors', 'author-1'), { name: 'Author' })
     await setDoc(doc(db, 'tags', 'CSS'), { name: 'CSS', count: 1 })
@@ -152,6 +153,26 @@ describe('postContents', () => {
     await assertSucceeds(setDoc(doc(asAdmin(), 'postContents', 'draft-post'), { contents: '<p>New</p>' }))
     await assertFails(setDoc(doc(asEditor(), 'postContents', 'published-post'), { contents: '<p>New</p>' }))
     await assertFails(setDoc(doc(asViewer(), 'postContents', 'draft-post'), { contents: '<p>New</p>' }))
+  })
+})
+
+describe('postReviews', () => {
+  it('hides the review of a live post from the public', async () => {
+    await assertFails(getDoc(doc(asGuest(), 'postReviews', 'published-post')))
+    await assertFails(getDocs(collection(asGuest(), 'postReviews')))
+    await assertFails(getDoc(doc(asViewer(), 'postReviews', 'published-post')))
+  })
+
+  it('lets staff read reviews, and a post without one', async () => {
+    await assertSucceeds(getDoc(doc(asEditor(), 'postReviews', 'published-post')))
+    await assertSucceeds(getDoc(doc(asEditor(), 'postReviews', 'draft-post')))
+    await assertSucceeds(getDocs(collection(asAdmin(), 'postReviews')))
+  })
+
+  it('leaves writes to the server', async () => {
+    await assertFails(setDoc(doc(asEditor(), 'postReviews', 'published-post'), { round: 5 }))
+    await assertFails(setDoc(doc(asAdmin(), 'postReviews', 'published-post'), { round: 5 }))
+    await assertFails(deleteDoc(doc(asAdmin(), 'postReviews', 'published-post')))
   })
 })
 

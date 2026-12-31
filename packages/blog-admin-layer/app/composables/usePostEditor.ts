@@ -1,4 +1,4 @@
-import type { IPost, IPostContent } from '@giancarlosgza/blog-core'
+import type { IPost, IPostContent, IPostReview, IStaffPost } from '@giancarlosgza/blog-core'
 import type { IPostWorkflowResponse } from './usePostWorkflow'
 import { deleteField, doc, getDoc, setDoc, Timestamp } from 'firebase/firestore'
 import { useFirestore } from 'vuefire'
@@ -38,7 +38,7 @@ export function usePostEditor(slug: MaybeRefOrGetter<string>) {
   const db = useFirestore()
 
   const slugRef = computed(() => toValue(slug))
-  const meta = ref<IPost | null>(null)
+  const meta = ref<IStaffPost | null>(null)
   const draftHtml = ref<string>('')
   const isLoading = ref(false)
   const isSaving = ref(false)
@@ -50,13 +50,15 @@ export function usePostEditor(slug: MaybeRefOrGetter<string>) {
 
     isLoading.value = true
     try {
-      const [postSnap, draftSnap, contentSnap] = await Promise.all([
+      const [postSnap, draftSnap, contentSnap, reviewSnap] = await Promise.all([
         getDoc(doc(db, 'posts', id)),
         getDoc(doc(db, 'postDrafts', id)),
-        getDoc(doc(db, 'postContents', id))
+        getDoc(doc(db, 'postContents', id)),
+        getDoc(doc(db, 'postReviews', id))
       ])
 
-      meta.value = postSnap.exists() ? ({ id, ...postSnap.data() } as IPost) : null
+      const review = reviewSnap.exists() ? { review: reviewSnap.data() as IPostReview } : {}
+      meta.value = postSnap.exists() ? ({ id, ...postSnap.data(), ...review } as IStaffPost) : null
       // Prefer the working draft; fall back to the published body for first-time edits.
       draftHtml.value = draftSnap.exists()
         ? ((draftSnap.data() as IPostContent).contents ?? '')
@@ -80,7 +82,7 @@ export function usePostEditor(slug: MaybeRefOrGetter<string>) {
       }
       const deletions = Object.fromEntries(removed.map(field => [field, deleteField()]))
       await setDoc(doc(db, 'posts', id), { ...payload, ...deletions }, { merge: true })
-      const next = { ...(meta.value ?? { isPublished: false } as IPost), id, ...payload } as IPost
+      const next = { ...(meta.value ?? { isPublished: false } as IStaffPost), id, ...payload } as IStaffPost
       for (const field of removed)
         delete next[field]
       meta.value = next

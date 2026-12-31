@@ -88,6 +88,16 @@ repository `blog-kit`, workflow `publish.yml`, environment `Development` and the
 permission. The `Development` environment must exist in the repository settings; it needs no secrets.
 `pnpm publish:layers` (with `npm login`) still works from a local checkout.
 
+### Upgrading a site to the next release
+- `/api/blog/*` returns only the documented fields of posts, authors, tags, series and settings. Post review
+  data (`status`, `publishAt`, `review`) and `imagePath` are gone, and so are custom fields a site stored in
+  those documents.
+- Review notes moved from `posts.review` to the staff-only `postReviews/{slug}`, since anyone can read a
+  published post's document. Upgrade in this order: deploy the Firestore rules and the scheduled function, deploy the
+  admin, then run [`movePostReviews`](packages/blog-firebase/README.md#moving-post-reviews) once. Until it
+  runs, reviews already in progress keep working but stay on the public documents. Sites that copied the
+  rules need the new `postReviews` block.
+
 ### Upgrading a site to 0.5.0
 - The layers need Nuxt 4.6.1 or later and Node 24.15 or later (`@nuxtjs/robots` 7, `@nuxtjs/sitemap` 9 and
   `nuxt-og-image` 7, which move to Site Config 5).

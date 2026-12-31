@@ -13,7 +13,7 @@ export interface IPostActor {
   name: string
 }
 
-/** The current review cycle, written only by the server routes. */
+/** `postReviews/{slug}` — the current review cycle, written only by the server routes. */
 export interface IPostReview {
   /** 1 on the first submit, +1 on every resubmit after changes were requested. */
   round: number
@@ -42,7 +42,6 @@ export interface IPost {
   status?: PostStatus
   /** When a `scheduled` post goes live (the scheduled Cloud Function publishes it). */
   publishAt?: IFirestoreDateValue
-  review?: IPostReview
   createdAt?: IFirestoreDateValue
   updatedAt?: IFirestoreDateValue
   authorName?: string
@@ -77,6 +76,11 @@ export interface IPost {
   featured?: boolean
   /** Hero order among featured posts, lower first; ties fall back to newest first. */
   featuredOrder?: number
+}
+
+/** A post joined with its `postReviews/{slug}` document, for staff only. */
+export interface IStaffPost extends IPost {
+  review?: IPostReview
 }
 
 /**

@@ -1,4 +1,4 @@
-import { FieldValue, Timestamp } from 'firebase-admin/firestore'
+import { Timestamp } from 'firebase-admin/firestore'
 import { resolvePostStatus, restingStatus } from '#admin/shared/utils/post-status'
 
 /** Withdraw from review (the submitter or an admin): review → draft, or back to published when live. */
@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
 
     const to = restingStatus(post.isPublished)
     const now = Timestamp.now()
-    tx.update(ref, { status: to, review: FieldValue.delete(), updatedAt: now })
+    updatePostWorkflow(tx, ref, { status: to, updatedAt: now }, undefined)
     addPostEvent(tx, ref, { type: 'withdrawn', from, to, actor: caller.actor }, now)
 
     return workflowResponse(slug, { ...post, status: to, review: undefined })

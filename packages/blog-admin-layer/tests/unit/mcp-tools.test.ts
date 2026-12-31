@@ -445,7 +445,9 @@ describe('submit_for_review', () => {
   it('moves the caller\'s draft into review with a history event', async () => {
     const result = await submitForReview(fake.db, caller, { slug: 'my-draft', note: 'Ready' })
     expect(result).toEqual({ slug: 'my-draft', status: 'review', isPublished: false })
-    expect(fake.store.get('posts/my-draft')).toMatchObject({ status: 'review', isPublished: false, review: { round: 1, note: 'Ready', submittedBy: { uid: 'user-1', name: 'Ana' } } })
+    expect(fake.store.get('posts/my-draft')).toMatchObject({ status: 'review', isPublished: false })
+    expect(fake.store.get('posts/my-draft')).not.toHaveProperty('review')
+    expect(fake.store.get('postReviews/my-draft')).toMatchObject({ round: 1, note: 'Ready', submittedBy: { uid: 'user-1', name: 'Ana' } })
     const events = [...fake.store.entries()].filter(([path]) => path.startsWith('posts/my-draft/events/')).map(([, event]) => event)
     expect(events).toEqual([expect.objectContaining({ type: 'submitted', from: 'draft', to: 'review', note: 'Ready' })])
   })
