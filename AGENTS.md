@@ -58,13 +58,13 @@
 - Icon-only controls need an `aria-label`, and dialogs need an accessible title.
 - Pages of the public blog keep Lighthouse mobile performance at 90 or higher.
 
-# Project
+## Project
 
 Reusable Firebase blog, published as npm packages. The README has the package list, layout, commands and release steps.
 
 Stack: Nuxt 4 SSR, Vue 3 `<script setup>`, TypeScript, Firebase (Auth, Firestore, Storage), `@colorffy/ui` and `@colorffy/css`.
 
-## Packages
+### Packages
 
 - Other sites install these packages, so treat components, composables, config keys, tokens and exports as public API.
 - Keep the layers brand-neutral. Names, colors, prompts and links come from `app.config.ts`, never from the code.
@@ -75,14 +75,14 @@ Stack: Nuxt 4 SSR, Vue 3 `<script setup>`, TypeScript, Firebase (Auth, Firestore
 - When a site has to change something to upgrade, add it under "Upgrading a site" in the README.
 - A change to the Firestore data updates `docs/schema.md`, and the rules and indexes in `blog-firebase` when needed.
 
-## Admin layer
+### Admin layer
 
 - Every page sets `definePageMeta`, `useSeoMeta` and a canonical link, with absolute URLs from `useAdminSiteUrl()`.
 - Protected pages use the `auth` middleware, plus `roles: ['admin']` when editors can't open them.
 - Every server API route checks the caller: `requireAdmin`, `requireStaff`, or `requireWorkflowCaller` for the post workflow.
 - AI calls go through `useGeminiPrompt`, never straight to `/api/ai/generate`.
 
-## Blog layers
+### Blog layers
 
 - Every visible text is a label in `packages/blog-layer/shared/utils/blog-labels.ts`, written in English and Spanish together.
 - Build links with `useBlogPath()`, since a site can mount the blog under any `basePath`, and absolute URLs with `useSiteUrl()`.
