@@ -101,7 +101,38 @@ describe('pageToPostSlug', () => {
   })
 
   it('matches the paths queried for a post', () => {
-    expect(postPagePaths('dark-mode').map(pageToPostSlug)).toEqual(['dark-mode', 'dark-mode'])
+    expect(postPagePaths('dark-mode')).toEqual(['/dark-mode', '/posts/dark-mode'])
+    expect(postPagePaths('dark-mode').map(page => pageToPostSlug(page))).toEqual(['dark-mode', 'dark-mode'])
+  })
+})
+
+describe('a blog under a base path', () => {
+  it('reads post slugs below the base path', () => {
+    expect(pageToPostSlug('/blog/dark-mode', '/blog')).toBe('dark-mode')
+    expect(pageToPostSlug('/blog/dark-mode/?ref=x', '/blog')).toBe('dark-mode')
+    expect(pageToPostSlug('/blog/posts/dark-mode', '/blog')).toBe('dark-mode')
+    expect(pageToPostSlug('/blog/blog', '/blog')).toBe('blog')
+    expect(pageToPostSlug('/en/news/dark-mode', '/en/news')).toBe('dark-mode')
+  })
+
+  it('skips the blog home, its listings and the rest of the site', () => {
+    for (const page of ['/', '/blog', '/blog/', '/blog/tags/css', '/blog/tags', '/blog/rss.xml', '/pricing', '/blogging', '/dark-mode'])
+      expect(pageToPostSlug(page, '/blog')).toBeNull()
+  })
+
+  it('matches the paths queried for a post', () => {
+    expect(postPagePaths('dark-mode', '/blog')).toEqual(['/blog/dark-mode', '/blog/posts/dark-mode'])
+    expect(postPagePaths('dark-mode', '/blog').map(page => pageToPostSlug(page, '/blog'))).toEqual(['dark-mode', 'dark-mode'])
+  })
+
+  it('sums views per post', () => {
+    const views = viewsBySlug([
+      { page: '/blog', views: 900 },
+      { page: '/pricing', views: 500 },
+      { page: '/blog/glass', views: 180 },
+      { page: '/blog/posts/glass', views: 20 }
+    ], '/blog')
+    expect(Object.fromEntries(views)).toEqual({ glass: 200 })
   })
 })
 

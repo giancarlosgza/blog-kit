@@ -3,6 +3,7 @@ import type { CountryStats, ReferralLandingStats, ReferrerStats } from '#admin/s
 import type { DateRangePeriod } from '#admin/shared/types/stats/date-range'
 import type { TimeseriesStats } from '#admin/shared/types/stats/timeseries'
 import type { DeltaTone } from '#admin/shared/utils/post-analytics'
+import { splitBlogUrl } from '#admin/shared/utils/blog-url'
 
 export interface RankedThumb {
   imageURL: string | null
@@ -30,7 +31,6 @@ export interface ShareItem {
 export type SeriesUnit = 'hour' | 'day' | 'month'
 
 const MIN_BAR_RATIO = 0.02
-const TRAILING_SLASH = /\/$/
 const HOUR_LABEL = /^\d{4}-\d{2}-\d{2} \d{2}:/
 const MONTH_LABEL = /^\d{4}-\d{2}-01$/
 
@@ -88,9 +88,9 @@ export function barRatio(count: number, max: number): number {
   return Math.min(1, Math.max(MIN_BAR_RATIO, Math.round((count / max) * 1000) / 1000))
 }
 
-/** Pages ranked by visitors, each linking to the live site. */
-export function toPageRows(stats: BreakdownStats[], siteUrl: string): RankedRow[] {
-  const base = siteUrl.replace(TRAILING_SLASH, '')
+/** Pages ranked by visitors, each linking to the live site. Page paths already include the base path of `blogUrl`. */
+export function toPageRows(stats: BreakdownStats[], blogUrl: string): RankedRow[] {
+  const { origin } = splitBlogUrl(blogUrl)
   return stats.map(({ page, visitors }, index) => {
     const path = page && !page.startsWith('/')
       ? `/${page}`
@@ -100,7 +100,7 @@ export function toPageRows(stats: BreakdownStats[], siteUrl: string): RankedRow[
       label: path || 'Unknown page',
       count: toCount(visitors),
       to: path
-        ? `${base}${path}`
+        ? `${origin}${path}`
         : undefined,
       isExternal: true
     }

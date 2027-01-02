@@ -37,6 +37,7 @@ const metricLabels: Record<PostAnalyticsMetricKey, string> = {
 
 /** Composables */
 const runtimeConfig = useRuntimeConfig()
+const { basePath } = useBlogUrl()
 const { formatDuration } = useStatsFormat()
 const { range, data, isLoading, errorMessage, refresh } = usePostAnalytics(toRef(props, 'slug'), toRef(props, 'isPublished'))
 
@@ -72,7 +73,7 @@ const plausibleUrl = computed(() => (data.value && runtimeConfig.public.plausibl
   ? plausiblePageUrl(
       String(runtimeConfig.public.plausibleBaseUrlV2 || runtimeConfig.public.plausibleBaseUrl || ''),
       String(runtimeConfig.public.plausibleSiteId),
-      `/${props.slug}`,
+      joinBlogPath(basePath, `/${props.slug}`),
       data.value.period
     )
   : null))
