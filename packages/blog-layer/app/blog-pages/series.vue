@@ -26,13 +26,12 @@ if (!data.value)
 /** Computed */
 const posts = computed(() => data.value?.posts ?? [])
 const seriesName = computed(() => data.value?.series.name || t('series'))
-const partsLabel = computed(() => `${posts.value.length} ${posts.value.length === 1 ? 'part' : 'parts'}`)
+const partsLabel = computed(() => posts.value.length === 1 ? t('onePart') : t('partCount', { count: posts.value.length }))
 
 /** SEO */
-const seoTitle = computed(() => `${seriesName.value} series`)
+const seoTitle = computed(() => t('seriesTitle', { series: seriesName.value }))
 const seoDescription = computed(() =>
-  data.value?.series.description || `Read the ${seriesName.value} series on the ${brand.shortName}, ${partsLabel.value} in order.`
-
+  data.value?.series.description || t('seriesDescription', { series: seriesName.value, blog: brand.shortName, parts: partsLabel.value })
 )
 const canonicalUrl = computed(() => blogUrl(`/series/${encodeURIComponent(slug.value)}`))
 defineOgImage('BlogPost', {
@@ -75,7 +74,7 @@ useSeoMeta({
       ]"
     >
       <p class="caption font-code text-uppercase text-muted mt-4 mb-0">
-        Series · {{ partsLabel }}
+        {{ t('series') }} · {{ partsLabel }}
       </p>
     </LayoutHubHeader>
 
@@ -92,7 +91,7 @@ useSeoMeta({
           v-for="(post, index) in posts"
           :key="post.id"
           :post="post"
-          :badge="`Part ${index + 1}`"
+          :badge="t('part', { part: index + 1 })"
           :show-series="false"
         />
       </div>

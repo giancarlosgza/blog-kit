@@ -20,6 +20,12 @@ describe('resolveBlogLabels', () => {
   it('translates every key', () => {
     expect(Object.keys(BLOG_LABELS.es!).sort()).toEqual(Object.keys(BLOG_LABELS.en!).sort())
   })
+
+  it('keeps the same placeholders in every language', () => {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort()
+    for (const [key, text] of Object.entries(BLOG_LABELS.en!))
+      expect(placeholders(BLOG_LABELS.es![key as keyof typeof BLOG_LABELS.es]), key).toEqual(placeholders(text))
+  })
 })
 
 describe('formatLabel', () => {

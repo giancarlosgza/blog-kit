@@ -68,5 +68,6 @@ export function resourceError(error: IResourceError | null, statusMessage: strin
   if (!error || statusCode === 404 || statusCode === 400)
     return createError({ statusCode: 404, statusMessage, fatal: true })
 
-  return createError({ statusCode: statusCode && statusCode >= 500 ? statusCode : 503, statusMessage: 'Temporarily unavailable', fatal: true })
+  const { t } = useBlogLabels()
+  return createError({ statusCode: statusCode && statusCode >= 500 ? statusCode : 503, statusMessage: t('temporarilyUnavailable'), fatal: true })
 }

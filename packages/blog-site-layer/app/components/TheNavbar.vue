@@ -28,7 +28,7 @@ const navLinks = computed((): IBlogLink[] => brand.navLinks)
           <template #link="{ linkTarget }">
             <NuxtLink
               :to="linkTarget"
-              :aria-label="`${blogName} homepage`"
+              :aria-label="t('blogHomepage', { blog: blogName })"
               class="d-inline-flex align-items-center gap-2 fw-600"
             >
               <NuxtImg

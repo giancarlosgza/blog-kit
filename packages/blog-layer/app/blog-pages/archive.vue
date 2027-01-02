@@ -5,19 +5,19 @@ import { NuxtLink } from '#components'
 /** Head */
 const route = useRoute()
 const { blogPath, blogUrl } = useBlogPath()
+const { t } = useBlogLabels()
 
 // Page 1 is the blog home
 const raw = computed(() => route.params.page?.toString() || '')
 const page = computed(() => (/^\d+$/.test(raw.value) ? Number.parseInt(raw.value, 10) : Number.NaN))
 
 if (Number.isNaN(page.value) || page.value < 1)
-  throw createError({ statusCode: 404, statusMessage: 'Page not found' })
+  throw createError({ statusCode: 404, statusMessage: t('pageNotFound') })
 if (page.value === 1)
   await navigateTo(blogPath(), { redirectCode: 301 })
 
 /** Composables */
 const { brand } = useBlogBrand()
-const { t } = useBlogLabels()
 const { data, pending, error, ready } = useCachedResource<IPostListResponse>(
   `posts-page-${page.value}`,
   () => $fetch<IPostListResponse>('/api/blog/posts', { query: { page: page.value } })
@@ -80,7 +80,7 @@ useSeoMeta({
       :description="t('pageNumber', { page })"
       :breadcrumbs="[
         { label: t('home'), to: blogPath() },
-        { label: `Page ${page}` },
+        { label: t('pageNumber', { page }) },
       ]"
     />
 

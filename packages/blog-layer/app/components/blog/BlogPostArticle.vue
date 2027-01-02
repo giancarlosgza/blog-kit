@@ -66,8 +66,8 @@ const hasH2Headings = computed(() => headings.some(heading => heading.level === 
 const seriesParts = computed(() => series?.parts ?? [])
 const seriesIndex = computed(() => seriesParts.value.findIndex(part => part.isCurrent))
 const seriesLabel = computed(() => (seriesIndex.value >= 0
-  ? `Part ${seriesIndex.value + 1} of ${seriesParts.value.length}`
-  : `${seriesParts.value.length} parts`))
+  ? t('partOf', { part: seriesIndex.value + 1, total: seriesParts.value.length })
+  : t('partCount', { count: seriesParts.value.length })))
 const seriesPrevious = computed(() => (seriesIndex.value > 0 ? seriesParts.value[seriesIndex.value - 1] ?? null : null))
 const seriesNext = computed(() => (seriesIndex.value >= 0 ? seriesParts.value[seriesIndex.value + 1] ?? null : null))
 const seriesUrl = computed(() => (series ? blogPath(`/series/${encodeURIComponent(series.slug)}`) : ''))
@@ -141,12 +141,12 @@ watch(() => headings, async () => {
             :to="blogPath(`/authors/${author.slug}`)"
             class="caption fw-600 text-link"
           >
-            By {{ authorName }}
+            {{ t('byAuthor', { name: authorName }) }}
           </NuxtLink>
           <span
             v-else
             class="caption text-muted"
-          >By {{ authorName }}</span>
+          >{{ t('byAuthor', { name: authorName }) }}</span>
         </div>
         <h1
           class="blog-display-1 mb-0"
@@ -276,7 +276,7 @@ watch(() => headings, async () => {
           <template #body>
             <nav
               class="d-grid gap-3"
-              :aria-label="`${series.name} series`"
+              :aria-label="t('seriesTitle', { series: series.name })"
             >
               <p class="d-flex align-items-center flex-wrap gap-2 mb-0">
                 <UiIconMaterial
@@ -474,7 +474,7 @@ watch(() => headings, async () => {
         <nav
           v-if="series"
           class="post-article-rail-group"
-          :aria-label="`${series.name} series parts`"
+          :aria-label="t('seriesParts', { series: series.name })"
         >
           <span class="post-article-rail-label">{{ seriesLabel }}</span>
           <NuxtLink

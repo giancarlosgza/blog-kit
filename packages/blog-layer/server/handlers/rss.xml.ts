@@ -29,6 +29,7 @@ export default defineCachedEventHandler(async (event) => {
       siteUrl,
       basePath,
       contents: String(contentSnapshots[index]?.data()?.contents ?? ''),
+      defaultTitle: blogLabel('article'),
       defaultAuthor: brand.defaultAuthor
     }))
 
