@@ -74,6 +74,14 @@ describe('ranked rows', () => {
     ])
   })
 
+  it('links pages of an embedded blog without repeating its base path', () => {
+    const rows = toPageRows([
+      { page: '/blog/dark-mode', visitors: 3 },
+      { page: '/pricing', visitors: 2 }
+    ], 'https://example.com/blog')
+    expect(rows.map(row => row.to)).toEqual(['https://example.com/blog/dark-mode', 'https://example.com/pricing'])
+  })
+
   it('names rows without a value', () => {
     expect(toReferrerRows([
       { referrer: null, visitors: 2 }

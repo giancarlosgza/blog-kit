@@ -45,6 +45,8 @@ export function useTopPosts() {
   const range = useAnalyticsRange()
 
   const { data, status, error, refresh } = useFetch<TopPostsResponse>('/api/analytics/top-posts', {
+    // The automatic key differs between server and browser in dev when the layer is in node_modules
+    key: () => `top-posts:${range.value}`,
     query: computed(() => ({ range: range.value })),
     async onRequest({ options }) {
       const user = auth?.currentUser

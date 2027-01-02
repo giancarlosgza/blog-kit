@@ -32,7 +32,7 @@ const isClient = ref(false)
 
 /** Computed */
 const resolvedLang = computed(() => resolveShikiLang(props.lang))
-const copyButtonAriaLabel = computed(() => `Copy ${resolvedLang.value} code to clipboard`)
+const copyButtonAriaLabel = computed(() => t('copyCode', { lang: resolvedLang.value }))
 const codeBlockAriaLabel = computed(() => `${t('codeExample', { lang: resolvedLang.value })}${isLoading.value ? ` - ${t('loadingHighlighting')}` : ''}`)
 const containerClasses = computed(() => ({
   'code-container': true,
@@ -135,7 +135,7 @@ function handleCopyCode(): void {
       ><code>{{ source }}</code></pre>
       <div
         v-else
-        :aria-label="`Highlighted ${resolvedLang} code`"
+        :aria-label="t('highlightedCode', { lang: resolvedLang })"
         v-html="highlightedCode"
       />
     </div>

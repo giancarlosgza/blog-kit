@@ -1,5 +1,6 @@
 import type { V2QueryResponse } from '#admin/shared/types/stats/plausible-v2'
 import type { PostAnalyticsMetric, PostAnalyticsMetricKey, PostAnalyticsResponse } from '#admin/shared/types/stats/post'
+import { splitBlogUrl } from '#admin/shared/utils/blog-url'
 import { deltaPercent, fillDaily, periodSpans, postPagePaths, resolvePostAnalyticsRange, spanDays } from '#admin/shared/utils/post-analytics'
 
 const METRICS: PostAnalyticsMetricKey[] = ['pageviews', 'visitors', 'visit_duration', 'bounce_rate']
@@ -20,7 +21,8 @@ export default defineEventHandler(async (event): Promise<PostAnalyticsResponse> 
 
   const plausible = createPlausibleQuery(event)
   const { current, previous } = periodSpans(range)
-  const filters = [['is', 'event:page', postPagePaths(slug)]]
+  const { basePath } = splitBlogUrl(useRuntimeConfig(event).public.blogUrl)
+  const filters = [['is', 'event:page', postPagePaths(slug, basePath)]]
 
   let responses: V2QueryResponse[]
   try {

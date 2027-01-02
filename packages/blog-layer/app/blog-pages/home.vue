@@ -22,7 +22,7 @@ const {
 await ready
 
 if (import.meta.server && feedError.value)
-  throw createError({ statusCode: 503, statusMessage: 'Temporarily unavailable' })
+  throw createError({ statusCode: 503, statusMessage: t('temporarilyUnavailable') })
 
 /** Constants */
 const pageTitle = brand.home.title || t('articles')
@@ -110,7 +110,7 @@ useSeoMeta({
           v-for="post in secondaryFeaturedPosts"
           :key="post.id"
           :post="post"
-          badge="Featured"
+          :badge="t('featured')"
           badge-icon="&#xf525;"
         />
       </div>

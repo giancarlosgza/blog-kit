@@ -19,6 +19,8 @@ export function useAnalyticsStats(period: Ref<DateRangePeriod>) {
   const auth = useFirebaseAuth()
 
   const { data, pending: isLoading, error: fetchError, refresh } = useFetch<PlausibleDashboardResponse>('/api/analytics/plausible', {
+    // The automatic key differs between server and browser in dev when the layer is in node_modules
+    key: () => `analytics-stats:${period.value}`,
     query: computed(() => ({ period: period.value })),
     async onRequest({ options }) {
       const user = auth?.currentUser

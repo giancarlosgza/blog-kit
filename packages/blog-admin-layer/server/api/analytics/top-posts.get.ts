@@ -3,6 +3,7 @@ import type { V2QueryResponse } from '#admin/shared/types/stats/plausible-v2'
 import type { TopPost, TopPostsResponse } from '#admin/shared/types/stats/post'
 import { getApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { splitBlogUrl } from '#admin/shared/utils/blog-url'
 import { deltaPercent, periodSpans, postPagePaths, rankSlugs, resolvePostAnalyticsRange, selectTopPosts, viewsBySlug } from '#admin/shared/utils/post-analytics'
 
 const TOP_LIMIT = 10
@@ -29,6 +30,7 @@ export default defineEventHandler(async (event): Promise<TopPostsResponse> => {
   await requireStaff(event)
 
   const range = resolvePostAnalyticsRange(getQuery(event).range)
+  const { basePath } = splitBlogUrl(useRuntimeConfig(event).public.blogUrl)
   const plausible = createPlausibleQuery(event)
   const { current, previous } = periodSpans(range)
   const empty: TopPostsResponse = { range, period: current, previousPeriod: previous, posts: [] }
@@ -46,7 +48,7 @@ export default defineEventHandler(async (event): Promise<TopPostsResponse> => {
     throw plausibleUnavailable(err, 'top pages')
   }
 
-  const views = viewsBySlug(pageRows(breakdown))
+  const views = viewsBySlug(pageRows(breakdown), basePath)
   const ranked = rankSlugs(views)
   if (!ranked.length)
     return empty
@@ -64,7 +66,7 @@ export default defineEventHandler(async (event): Promise<TopPostsResponse> => {
   if (!top.length)
     return empty
 
-  const filters = [['is', 'event:page', top.flatMap(item => postPagePaths(item.slug))]]
+  const filters = [['is', 'event:page', top.flatMap(item => postPagePaths(item.slug, basePath))]]
   let previousBreakdown: V2QueryResponse
   try {
     previousBreakdown = await plausible({ metrics: ['pageviews'], dimensions: ['event:page'], date_range: [previous.from, previous.to], filters })
@@ -72,7 +74,7 @@ export default defineEventHandler(async (event): Promise<TopPostsResponse> => {
     throw plausibleUnavailable(err, 'top posts comparison')
   }
 
-  const previousViews = viewsBySlug(pageRows(previousBreakdown))
+  const previousViews = viewsBySlug(pageRows(previousBreakdown), basePath)
 
   return {
     ...empty,

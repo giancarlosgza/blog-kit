@@ -45,6 +45,8 @@ export interface IRssItemInput {
   basePath?: string
   /** Raw `postContents` HTML; sanitized here. */
   contents?: string
+  /** Item title when the post has none. */
+  defaultTitle?: string
   /** `dc:creator` when the post has no author name. */
   defaultAuthor?: string
 }
@@ -154,7 +156,7 @@ export function resolveFeedDescription(post: IPost, contents = ''): string {
 }
 
 /** Markup */
-export function buildRssItem({ post, siteUrl, basePath, contents = '', defaultAuthor = '' }: IRssItemInput): string {
+export function buildRssItem({ post, siteUrl, basePath, contents = '', defaultTitle = 'Article', defaultAuthor = '' }: IRssItemInput): string {
   const origin = siteUrl.replace(/\/+$/, '')
   const link = toBlogUrl(origin, basePath, `/${postSlug(post)}`)
   const pubDate = toRfc822Date(post.createdAt)
@@ -165,7 +167,7 @@ export function buildRssItem({ post, siteUrl, basePath, contents = '', defaultAu
   const tags = [...new Set((post.tags ?? []).map(tag => clean(tag)).filter(Boolean))]
 
   const lines = [
-    `<title>${escapeXml(clean(post.title) || 'Article')}</title>`,
+    `<title>${escapeXml(clean(post.title) || defaultTitle)}</title>`,
     `<link>${escapeXml(link)}</link>`,
     `<guid isPermaLink="true">${escapeXml(link)}</guid>`,
     pubDate ? `<pubDate>${pubDate}</pubDate>` : '',

@@ -1,4 +1,5 @@
 import type { PostAnalyticsRange, PostAnalyticsSpan } from '../types/stats/post'
+import { joinBlogPath, normalizeBasePath } from '@giancarlosgza/blog-core'
 
 export const POST_ANALYTICS_RANGES: PostAnalyticsRange[] = ['7d', '30d', '90d']
 export const DEFAULT_POST_ANALYTICS_RANGE: PostAnalyticsRange = '30d'
@@ -80,17 +81,20 @@ export function formatDelta(change: number | null | undefined): string {
   return `${change > 0 ? '+' : '−'}${text}%`
 }
 
-/** Page paths Plausible may hold for a post: the current `/{slug}` and the legacy `/posts/{slug}` (301s now). */
-export function postPagePaths(slug: string): string[] {
-  return [`/${slug}`, `/posts/${slug}`]
+/** Page paths Plausible may hold for a post under the blog's base path: the current `/{slug}` and the legacy `/posts/{slug}`. */
+export function postPagePaths(slug: string, basePath = ''): string[] {
+  return [joinBlogPath(basePath, `/${slug}`), joinBlogPath(basePath, `/posts/${slug}`)]
 }
 
-/** The post slug a tracked page path points to, or null for home, listings and other pages. */
-export function pageToPostSlug(page: string | null | undefined): string | null {
+/** The post slug a tracked page path points to, or null for home, listings and pages outside the blog. */
+export function pageToPostSlug(page: string | null | undefined, basePath = ''): string | null {
   if (!page)
     return null
-  const path = page.split(/[?#]/)[0]!.replace(/\/+$/, '')
-  const segments = path.split('/').filter(Boolean)
+  const base = normalizeBasePath(basePath)
+  const path = page.split(/[?#]/)[0]!
+  if (base && !path.startsWith(`${base}/`))
+    return null
+  const segments = path.slice(base.length).split('/').filter(Boolean)
   const slug = segments.length === 1
     ? segments[0]
     : segments.length === 2 && segments[0] === 'posts' ? segments[1] : null
@@ -109,10 +113,10 @@ export interface PageViewsRow {
 }
 
 /** Sums views per post slug, merging legacy paths; non-post pages are dropped. */
-export function viewsBySlug(rows: PageViewsRow[]): Map<string, number> {
+export function viewsBySlug(rows: PageViewsRow[], basePath = ''): Map<string, number> {
   const out = new Map<string, number>()
   for (const row of rows) {
-    const slug = pageToPostSlug(row.page)
+    const slug = pageToPostSlug(row.page, basePath)
     const views = Number(row.views ?? 0)
     if (!slug || !Number.isFinite(views))
       continue

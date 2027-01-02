@@ -33,6 +33,7 @@ const en = {
   loadMoreArticles: 'Load more articles',
   noMoreArticles: 'No more articles',
   partOfSeries: 'Part of the {series} series',
+  authorPhoto: '{name} photo',
 
   // Archive, tags, authors and series
   archiveTitle: 'All articles — Page {page}',
@@ -50,8 +51,14 @@ const en = {
   noArticlesBy: 'No articles by {name} yet',
   noPartsYet: 'No parts published yet',
   firstPartSoon: 'Check back soon for the first part of this series.',
+  seriesTitle: '{series} series',
+  seriesDescription: 'Read the {series} series on the {blog}, {parts} in order.',
+  part: 'Part {part}',
+  onePart: '1 part',
+  partCount: '{count} parts',
 
   // Article
+  byAuthor: 'By {name}',
   minRead: '{minutes} min read',
   articleFallbackDescription: '{blog} article.',
   share: 'Share',
@@ -63,6 +70,7 @@ const en = {
   articleActions: 'Article actions',
   onThisPage: 'On this page',
   sections: 'Sections',
+  seriesParts: '{series} series parts',
   seriesAndOtherArticles: 'Series parts and other articles',
   otherArticles: 'Other articles',
   previousInSeries: 'Previous in series',
@@ -74,20 +82,24 @@ const en = {
   latestArticle: 'You are on the latest article',
   relatedArticles: 'Related articles',
   codeExample: '{lang} code example',
+  copyCode: 'Copy {lang} code to clipboard',
+  highlightedCode: 'Highlighted {lang} code',
   loadingHighlighting: 'Loading syntax highlighting',
   codeCopied: 'Code copied to clipboard',
   widgetUnavailable: 'Interactive widget unavailable',
   unknownWidget: 'Unknown widget “{key}”',
 
-  // Not found (API errors)
+  // Errors
   pageNotFound: 'Page not found',
   postNotFound: 'Post not found',
   authorNotFound: 'Author not found',
   tagNotFound: 'Tag not found',
   seriesNotFound: 'Series not found',
+  temporarilyUnavailable: 'Temporarily unavailable',
 
   // Site shell (blog-site-layer)
   rss: 'RSS',
+  blogHomepage: '{blog} homepage',
   siteFooter: 'Site footer',
   footer: 'Footer',
   legalInformation: 'Legal information',
@@ -151,6 +163,7 @@ const es: IBlogLabels = {
   loadMoreArticles: 'Cargar más artículos',
   noMoreArticles: 'No hay más artículos',
   partOfSeries: 'Parte de la serie {series}',
+  authorPhoto: 'Foto de {name}',
 
   archiveTitle: 'Todos los artículos — Página {page}',
   archiveDescription: 'Más artículos de {blog}',
@@ -167,7 +180,13 @@ const es: IBlogLabels = {
   noArticlesBy: 'Aún no hay artículos de {name}',
   noPartsYet: 'Aún no hay partes publicadas',
   firstPartSoon: 'Vuelve pronto para leer la primera parte de esta serie.',
+  seriesTitle: 'Serie {series}',
+  seriesDescription: 'Lee la serie {series} en {blog}: {parts} en orden.',
+  part: 'Parte {part}',
+  onePart: '1 parte',
+  partCount: '{count} partes',
 
+  byAuthor: 'Por {name}',
   minRead: '{minutes} min de lectura',
   articleFallbackDescription: 'Artículo de {blog}.',
   share: 'Compartir',
@@ -179,6 +198,7 @@ const es: IBlogLabels = {
   articleActions: 'Acciones del artículo',
   onThisPage: 'En esta página',
   sections: 'Secciones',
+  seriesParts: 'Partes de la serie {series}',
   seriesAndOtherArticles: 'Partes de la serie y otros artículos',
   otherArticles: 'Otros artículos',
   previousInSeries: 'Anterior en la serie',
@@ -190,6 +210,8 @@ const es: IBlogLabels = {
   latestArticle: 'Estás en el artículo más reciente',
   relatedArticles: 'Artículos relacionados',
   codeExample: 'Ejemplo de código {lang}',
+  copyCode: 'Copiar código {lang} al portapapeles',
+  highlightedCode: 'Código {lang} resaltado',
   loadingHighlighting: 'Cargando resaltado de sintaxis',
   codeCopied: 'Código copiado al portapapeles',
   widgetUnavailable: 'Widget interactivo no disponible',
@@ -200,8 +222,10 @@ const es: IBlogLabels = {
   authorNotFound: 'Autor no encontrado',
   tagNotFound: 'Etiqueta no encontrada',
   seriesNotFound: 'Serie no encontrada',
+  temporarilyUnavailable: 'No disponible por el momento',
 
   rss: 'RSS',
+  blogHomepage: 'Inicio de {blog}',
   siteFooter: 'Pie de página del sitio',
   footer: 'Pie de página',
   legalInformation: 'Información legal',

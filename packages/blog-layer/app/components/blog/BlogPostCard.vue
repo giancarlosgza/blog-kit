@@ -177,13 +177,13 @@ function markActive(): void {
             <UiAvatar
               v-if="post.authorPhotoURL"
               :src="post.authorPhotoURL"
-              :alt="`${authorName} photo`"
+              :alt="t('authorPhoto', { name: authorName })"
               size="sm"
             />
             <UiAvatar
               v-else
               :initials="authorInitial"
-              :alt="`${authorName} photo`"
+              :alt="t('authorPhoto', { name: authorName })"
               size="sm"
               color="secondary"
               variant="tonal"

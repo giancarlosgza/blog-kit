@@ -76,7 +76,7 @@ useSeoMeta({
         <UiAvatar
           v-if="author.photoURL"
           :src="author.photoURL"
-          :alt="`${authorName} photo`"
+          :alt="t('authorPhoto', { name: authorName })"
           size="sm"
           mask-shape="cookie-12"
           mask-stretch

@@ -62,10 +62,13 @@ initialized on the first run when the codebase has not done it. `publishDuePosts
 
 Older versions kept the review notes on `posts/{slug}`, which anyone can read once the post is published.
 `movePostReviews(db)` moves them to the staff-only `postReviews/{slug}` and returns the slugs it moved. Run it
-once, after deploying the rules and the admin, with credentials for the project; running it again is safe:
+once, after deploying the rules and the admin; running it again is safe.
+
+Save the script in the `functions/` folder: the package imports `firebase-functions`, which is only installed
+there, so it fails from the admin root.
 
 ```js
-// move-reviews.mjs
+// functions/move-reviews.mjs
 import { movePostReviews } from '@giancarlosgza/blog-firebase'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
@@ -73,6 +76,15 @@ import { getFirestore } from 'firebase-admin/firestore'
 initializeApp()
 console.log(await movePostReviews(getFirestore()))
 ```
+
+Run it from `functions/` with credentials for the project, then delete it so it isn't deployed with the functions:
+
+```bash
+cd functions
+GOOGLE_APPLICATION_CREDENTIALS=../service-account.json node move-reviews.mjs
+```
+
+In PowerShell, set the variable first: `$env:GOOGLE_APPLICATION_CREDENTIALS = '../service-account.json'`.
 
 ## Development
 

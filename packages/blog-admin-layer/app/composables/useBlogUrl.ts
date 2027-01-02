@@ -1,6 +1,9 @@
-/** Public blog origin (`NUXT_BLOG_URL`, copied into `runtimeConfig.public.blogUrl`; no trailing slash) and its bare host for display. */
+import { splitBlogUrl } from '#admin/shared/utils/blog-url'
+
+/** Public blog URL (`NUXT_BLOG_URL`, copied into `runtimeConfig.public.blogUrl`; no trailing slash), the same without the scheme for display, and its base path. */
 export function useBlogUrl() {
   const blogUrl = String(useRuntimeConfig().public.blogUrl || '').replace(/\/+$/, '')
   const blogHost = blogUrl.replace(/^https?:\/\//, '')
-  return { blogUrl, blogHost }
+  const { basePath } = splitBlogUrl(blogUrl)
+  return { blogUrl, blogHost, basePath }
 }
