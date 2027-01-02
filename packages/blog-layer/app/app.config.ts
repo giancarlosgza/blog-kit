@@ -16,6 +16,8 @@ export default defineAppConfig({
     defaultAuthor: '',
     /** BCP 47 locale: interface language (built-in `en`, `es`), dates, RSS and JSON-LD `inLanguage`. */
     locale: 'en-US',
+    /** IANA time zone of the visible dates, e.g. `America/Mexico_City`. */
+    timeZone: 'UTC',
     /** Overrides for single interface texts, e.g. `{ latestArticles: 'News' }` (keys in `shared/utils/blog-labels.ts`). */
     labels: {} as Partial<IBlogLabels>,
     home: {

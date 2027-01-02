@@ -14,7 +14,7 @@ const showCookiesBanner = useState<boolean>('show-cookies-banner', () => false)
 
 /** Computed */
 const footerLinks = computed((): IBlogLink[] => brand.footerLinks)
-const currentYear = computed(() => new Date().getFullYear())
+const currentYear = computed(() => new Date().toLocaleDateString('en-US', { year: 'numeric', timeZone: brand.timeZone }))
 
 /** Methods */
 function openCookiesBanner(): void {

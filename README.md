@@ -105,6 +105,11 @@ role; set one only to size it apart. Avatars, badges and the floating bars stay 
 The admin's buttons and chips are fully rounded through `--cffy-btn-radius` and `--cffy-chip-radius`, so the
 control role doesn't reach them. Set both to `var(--cffy-shape-control)` on `:root` to make them follow it.
 
+### Upgrading a site to the next release
+- Visible dates use the new `blog.timeZone` instead of each visitor's time zone. It defaults to `'UTC'`, so set the
+  zone you publish from in `app/app.config.ts` (e.g. `'America/Mexico_City'`), or a post published in the evening
+  can show the next day's date.
+
 ### Upgrading a site to 0.8.0
 - `/api/blog/*` returns only the documented fields of posts, authors, tags, series and settings. Post review
   data (`status`, `publishAt`, `review`) and `imagePath` are gone, and so are custom fields a site stored in
