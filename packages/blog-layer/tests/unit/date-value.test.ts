@@ -1,8 +1,8 @@
 import { Timestamp } from 'firebase-admin/firestore'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useDateValue } from '#blog/app/composables/useDateValue'
 
-const appConfig = { blog: { locale: 'en-US' } }
+const appConfig = { blog: { locale: 'en-US', timeZone: 'UTC' } }
 vi.stubGlobal('useAppConfig', () => appConfig)
 
 const { normalizeDateValue, formatDateValue } = useDateValue()
@@ -59,5 +59,32 @@ describe('formatDateValue', () => {
     appConfig.blog.locale = 'es-MX'
     expect(useDateValue().formatDateValue(MS, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' })).toBe('22 de septiembre de 2026')
     appConfig.blog.locale = 'en-US'
+  })
+
+  describe('time zone', () => {
+    const EARLY_UTC = Date.UTC(2026, 11, 8, 2, 30, 0)
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      appConfig.blog.timeZone = 'UTC'
+    })
+
+    it.each(['UTC', 'America/El_Salvador', 'Asia/Tokyo'])('ignores the zone of the machine (%s)', (machineZone) => {
+      vi.stubEnv('TZ', machineZone)
+      expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(machineZone)
+      expect(useDateValue().formatDateValue(EARLY_UTC)).toBe('December 8, 2026')
+    })
+
+    it('formats in the blog time zone', () => {
+      appConfig.blog.timeZone = 'America/El_Salvador'
+      expect(useDateValue().formatDateValue(EARLY_UTC)).toBe('December 7, 2026')
+    })
+
+    it('applies the blog time zone to custom options, unless they set their own', () => {
+      appConfig.blog.timeZone = 'America/El_Salvador'
+      const { formatDateValue } = useDateValue()
+      expect(formatDateValue(EARLY_UTC, { month: 'short', day: 'numeric' })).toBe('Dec 7')
+      expect(formatDateValue(EARLY_UTC, { month: 'short', day: 'numeric', timeZone: 'UTC' })).toBe('Dec 8')
+    })
   })
 })

@@ -66,6 +66,9 @@ Blog pages use the site's `default` layout; set `blog.layout` to use another one
   Override single texts with `blog.labels` (keys in `shared/utils/blog-labels.ts`); `useBlogLabels().t(key)`
   reads them in site code. For Colorffy UI's own component texts, also set
   `colorffyUI: { locale: 'es-MX', labels: 'es' }` in `nuxt.config`.
+- **Time zone:** `blog.timeZone` in `app/app.config.ts` (default `'UTC'`, e.g. `'America/Mexico_City'`) is the
+  IANA time zone of every visible date. The server and all visitors use it, so a post shows the same date
+  everywhere. Set it to the zone you publish from; otherwise an evening post can show the next day's date.
 - **Brand:** override `blog.*` in the site's `app/app.config.ts`. Every key is documented in this
   package's `app/app.config.ts`. `settings/general` in Firestore overrides the name and description.
 - **Models and helpers:** add `@giancarlosgza/blog-core` to the site's own dependencies when site code
